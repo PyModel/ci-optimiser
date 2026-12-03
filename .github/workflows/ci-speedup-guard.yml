@@ -1,0 +1,45 @@
+# ci-speedup's static patterns on the pull request's merge tree, compared with its
+# base. A pull request that adds a blocking pattern fails; a guard absent from the
+# base branch runs from the merge tree in report-only bootstrap mode.
+name: CI speedup guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-speedup-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ci-speedup-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: merge
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --disable-pip-version-check --require-hashes -r merge/.github/requirements-test.txt
+      - name: Materialize the merge commit's first parent
+        run: git -C merge worktree add --detach ../base HEAD^1
+      - name: Compare static CI configuration patterns
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          guard=base/skills/ci-optimiser/ci-speedup/scripts/guard.py
+          if [ ! -f "$guard" ]; then guard=merge/skills/ci-optimiser/ci-speedup/scripts/guard.py; fi
+          python3 "$guard" --base base --merge merge --default-branch "$DEFAULT_BRANCH" \
+            --summary "$GITHUB_STEP_SUMMARY"

@@ -24,7 +24,8 @@ and its [maintainer-approved CI decision](https://github.com/PyModel/jev-judge-m
    no release-specific bypass, automatic approval or automatic merge.
 5. Once the release PR reaches main and its full CI passes, Release Please creates
    the version tag and a **draft** GitHub release. The read-only verification job
-   exports the complete skill at that exact commit and runs its standalone suite.
+   exports the complete skill at that exact commit and runs the core stdlib
+   unittest suite in isolation. The full engine suites run in required `ci`.
    The trusted publisher validates the draft by its exact Release Please ID and
    publishes only after every gate succeeds.
 
@@ -91,8 +92,9 @@ in `PyModel/ci-optimiser`. A separate read-only gate then verifies all of:
   exact `.github/workflows/ci.yml` path and workflow name.
 - The event receipt and current API record agree on run ID, exact head SHA,
   branch, event and a completed successful **first** attempt.
-- The exact complete job inventory: `test (3.10)`, `test (3.x)`, `workflow-lint`
-  and required aggregate `ci`. Missing, duplicate, extra or truncated jobs fail.
+- The exact complete job inventory: eight `test` shards for each Python lane
+  (`3.10` and `3.x`), `workflow-lint` and required aggregate `ci`. Missing,
+  duplicate, extra or truncated jobs fail.
 - Every required step exists, and every observed step and job completed
   successfully. A skipped step or a green aggregate hiding a red leg fails.
 - Current `main` still points to the verified SHA.
@@ -186,7 +188,7 @@ as proof that publication was blocked.
 | Complete source/CI gate | 20 seconds |
 | Candidate/source preflight immediately before Release Please | 20 seconds |
 | Release Please action | 1 minute |
-| Standalone skill tests | Existing strict 60-second test budget |
+| Exported core unittest suite | Existing strict 60-second test budget |
 | Source/version verification | 30 seconds |
 | Publication and postchecks | 30 seconds |
 

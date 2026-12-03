@@ -18,13 +18,16 @@ concurrency:
 jobs:
   test:
     # Blacksmith activation is a separate measured change; do not queue jobs on
-    # unregistered labels. The full Python matrix runs on every candidate.
+    # unregistered labels. The full suite runs on both Pythons for every
+    # candidate, split into eight balanced parts (conftest.py, shard_weights.json).
+    name: test (${{ matrix.python }}, ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     strategy:
       fail-fast: false
       matrix:
         python: ["3.10", "3.x"]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,9 +39,14 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: .github/requirements-test.txt
+      - name: Install test requirements
+        run: python -m pip install --disable-pip-version-check --require-hashes -r .github/requirements-test.txt
       - name: Unit + packaging tests
-        working-directory: skills/ci-optimiser
-        run: python scripts/run_budget.py --seconds 60 --label tests -- python ../../.github/run_repository_tests.py
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python skills/ci-optimiser/scripts/run_budget.py --seconds 60 --label tests -- python .github/run_repository_tests.py -n 4 --dist worksteal --shard "${SHARD}/8"
   workflow-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 1

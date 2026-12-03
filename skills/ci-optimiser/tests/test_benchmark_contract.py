@@ -127,7 +127,10 @@ class ExecutionContractTest(unittest.TestCase):
             code = f"import subprocess,sys,time; from pathlib import Path; subprocess.Popen([sys.executable,'-c',{child!r}]); Path({str(ready)!r}).touch(); time.sleep(10)"
             argv = [sys.executable, str(ROOT / "scripts/benchmark.py"), "--label", "interrupt", "--runs", "2",
                     "--warmup", "1", "--cwd", str(root), "--out", str(out), "--", sys.executable, "-c", code]
-            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            # Reproduce a background launcher that inherits SIGINT ignored.
+            launcher = "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_IGN); os.execv(sys.argv[1], sys.argv[1:])"
+            proc = subprocess.Popen([sys.executable, "-c", launcher, *argv],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
                 deadline = time.monotonic() + 5
                 while not ready.exists() and time.monotonic() < deadline:

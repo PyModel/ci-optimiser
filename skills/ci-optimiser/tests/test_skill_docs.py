@@ -19,7 +19,8 @@ def slug(heading: str) -> str:
 
 def anchors(path: Path) -> set[str]:
     text = FENCE.sub("", path.read_text())
-    return {slug(m.group(1)) for m in re.finditer(r"^#{1,6} (.+)$", text, re.M)}
+    headings = {slug(m.group(1)) for m in re.finditer(r"^#{1,6} (.+)$", text, re.M)}
+    return headings | set(re.findall(r'<a (?:id|name)="([^"]+)"', text))
 
 
 def source_root() -> Path | None:
@@ -30,12 +31,20 @@ def source_root() -> Path | None:
     return None
 
 
+def checked_markdown(md: Path, text: str) -> bool:
+    """Test fixtures are data, and catalog fragments (`pattern:` frontmatter)
+    resolve their anchors in the generated catalog, which is checked itself."""
+    skipped = {".git", ".ci-audit", ".claude", "fixtures"}
+    return not skipped.intersection(md.parts) and not text.startswith("---\npattern:")
+
+
 def broken_links(root: Path, *, boundary: Path | None = None) -> list[str]:
     problems = []
     for md in sorted(root.rglob("*.md")):
-        if ".git" in md.parts or ".ci-audit" in md.parts or ".claude" in md.parts:
+        text = md.read_text()
+        if not checked_markdown(md, text):
             continue
-        for target in LINK.findall(FENCE.sub("", md.read_text())):
+        for target in LINK.findall(FENCE.sub("", text)):
             if re.match(r"^[a-z]+:", target) or target.startswith("<"):
                 continue
             file_part, _, anchor = target.partition("#")
@@ -280,7 +289,8 @@ class SkillDocsTest(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)
-            (p / "a.md").write_text("# Top\n[x](b.md) [y](a.md#nope) [z](a.md#top) [w](https://e.x)\n")
+            (p / "a.md").write_text('# Top\n<a id="spot"></a>\n[x](b.md) [y](a.md#nope) [z](a.md#top) '
+                                    '[v](a.md#spot) [w](https://e.x)\n')
             self.assertEqual(broken_links(p), ["a.md: missing b.md", "a.md: missing anchor a.md#nope"])
 
 

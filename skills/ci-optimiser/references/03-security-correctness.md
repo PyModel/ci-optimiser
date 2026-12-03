@@ -1,6 +1,7 @@
 # Security and correctness
 
 A faster pipeline that can go green on broken code is a regression. Check every proposed change against this file before it reaches a PR.
+On GitHub Actions, [ci-secure](../ci-secure/GUIDE.md) scans existing workflows for the ten critical attack vectors; this file governs the changes this skill proposes.
 
 ## Trust zones
 

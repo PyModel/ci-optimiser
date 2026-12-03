@@ -1,5 +1,11 @@
 # Measurement and benchmarking
 
+These definitions govern every number this skill reports. On GitHub Actions,
+[ci-speedup](../ci-speedup/GUIDE.md) measures long poles and runner-minute savings
+by its [wall-clock](../ci-speedup/references/wall-clock-methodology.md) and
+[savings](../ci-speedup/references/savings-methodology.md) methodologies; report its
+numbers under the metric names below and keep its sample sizes.
+
 ## Metric definitions
 
 | Metric | Definition | Source |

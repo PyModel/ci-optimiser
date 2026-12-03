@@ -3,3 +3,15 @@ __pycache__/
 *.pyc
 .ci-audit/
 .claude/
+.pytest_cache/
+# ci-secure stores workflow fixtures cloaked (dot-github/*.fixture) and its test
+# conftest materializes them here at test time; never tracked.
+skills/ci-optimiser/ci-secure/tests/fixtures/.github/
+skills/ci-optimiser/ci-secure/evals/fixtures/*/.github/
+skills/ci-optimiser/ci-secure/evals/results/
+# Local maintainer loop and eval output; can hold third-party logs or tokens.
+.ci-speedup-gaps/
+.ci-speedup-loop/
+.ci-speedup-dogfood/
+skill-eval-logs/
+skill-eval-results/

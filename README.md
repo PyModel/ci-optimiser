@@ -68,14 +68,19 @@ independently verified and are not a speed guarantee.
 
 ## Contents
 
-- [SKILL.md](skills/ci-optimiser/SKILL.md): the procedure agents follow.
+- [SKILL.md](skills/ci-optimiser/SKILL.md): the procedure agents follow, and the table that routes each request.
+- Three engines for GitHub Actions, run as audit steps or on their own:
+  - [ci-speedup](skills/ci-optimiser/ci-speedup/GUIDE.md): long poles and runner-minute waste measured from run history, each with a root cause and a hand-off prompt; its [guard](skills/ci-optimiser/ci-speedup/scripts/guard.py) blocks pull requests that add a speed anti-pattern.
+  - [ci-score](skills/ci-optimiser/ci-score/GUIDE.md): eleven pass/fail configuration facts graded from the workflow YAML.
+  - [ci-secure](skills/ci-optimiser/ci-secure/GUIDE.md): ten critical attack vectors with attacker scenarios, and a [vendored CI gate](skills/ci-optimiser/ci-secure/references/ci-gate.md) for adopters.
 - [Strict performance contract](skills/ci-optimiser/references/14-two-minute-ci.md): exact budgets, full queue execution, honest measurements, activation blockers and cost.
 - [Live research](skills/ci-optimiser/references/16-live-research.md): compatible releases, optimization candidates, prices and unknowns.
 - [Release automation review](skills/ci-optimiser/references/17-release-automation.md): when to recommend Release Please, preserve release CI, or debug a stalled release. See the [release glossary](GLOSSARY.md) for state definitions.
 - [JS/TS migration](skills/ci-optimiser/references/15-toolchain-migration.md): Bun, Oxlint, Oxfmt, TypeScript 7, tsrs and Vitest parity requirements.
 - [references/](skills/ci-optimiser/references/): discovery matrix, playbook, safety rules, measurement, examples, dated sources, config recipes and [four-category validation architecture](skills/ci-optimiser/references/08-validation-architecture.md).
 - [templates/](skills/ci-optimiser/templates/): audit report, optimization PR, paste-ready brief for agents without the skill.
-- [scripts/](skills/ci-optimiser/scripts/): Python 3.10+ stdlib tools.
+- [scripts/](skills/ci-optimiser/scripts/): Python 3.10+ stdlib tools. The engines and their
+  [shared](skills/ci-optimiser/shared/) modules also need PyYAML.
   - `discover_repo.py` inventories the stack and validation evidence, uses bounded regular-file reads, and refuses symlinks. Config fields can contain sensitive literals; keep raw evidence local.
   - `collect_gh.py` and `analyze_gh.py` pull read-only GitHub Actions data and produce p50/p95 baselines.
   - `benchmark.py` runs paired timing.
@@ -87,6 +92,10 @@ independently verified and are not a speed guarantee.
     types, not automatic release decisions.
 - [evals/](skills/ci-optimiser/evals/README.md): independent behavior cases and grading protocol;
   included for maintainers, not evidence of executed model evaluations.
+- [examples/](examples/README.md): reports the engines produced on public repositories before
+  they were adopted here; [docs/methodology.md](docs/methodology.md) explains the measurement.
+- [maintainers/](maintainers/): engine tooling that never ships: golden recordings, the agent eval
+  runner, the pattern catalog builder and the skills.sh registry audit.
 
 ## Install
 
@@ -107,8 +116,10 @@ npx skills add PyModel/ci-optimiser --skill ci-optimiser --agent codex
 ```
 
 The complete package lives in `skills/ci-optimiser/`, with one `SKILL.md` entrypoint.
-The installer keeps its `scripts/`, `references/`, `templates/`, tests, behavior cases
-and MIT license together. The helper scripts require Python 3.10+.
+The installer keeps its `scripts/`, `references/`, `templates/`, engines, tests, behavior
+cases and MIT license together. The helper scripts require Python 3.10+; the engines also
+need PyYAML. On Python 3.10, Bun cache-config analysis also needs `tomli`;
+without it the scanner reports that config unmeasured.
 The [skills.sh directory](https://skills.sh/pymodel/ci-optimiser) and badge use real
 CLI install telemetry; listing and count updates can take time to appear.
 
@@ -182,12 +193,15 @@ shared storage allowance. The one-day retention limits that usage.
 ## Test
 
 ```bash
-python3 .github/run_repository_tests.py    # full bundle + repository release policy
-actionlint                                # repository workflow lint
+python3 -m pip install --require-hashes -r .github/requirements-test.txt
+python3 .github/run_repository_tests.py -n 4   # bundle, repository policy and maintainer suites
+actionlint                                    # repository workflow lint
 ```
 
-For an installed copy, run `python3 -m unittest discover -s tests -v` from its
-`ci-optimiser` directory. Its self-tests do not require repository-only CI or README files.
+CI runs the same suite in eight parts per Python version (`--shard K/8`), balanced by
+`.github/shard_weights.json`. For an installed copy, run `python3 -m pytest -q` from its
+`ci-optimiser` directory; it needs pytest and PyYAML (`tomli` on Python 3.10 for full
+Bun cache-config coverage) but no repository-only files.
 
 ## Automated releases
 
@@ -236,10 +250,11 @@ Push a clean, committed HEAD. The hook supports new branches, force updates, and
 multiple destination branches at that HEAD; it rejects unavailable bases, other
 candidate revisions and tags. Deletion-only pushes explicitly report that no
 source candidate exists. Python syntax compilation is not static typechecking;
-this stdlib repository has no configured formatter or static typechecker. Full CI
+this repository has no configured formatter or static typechecker. Full CI
 remains required because local hooks cannot govern GitHub API writes.
 
-© 2026 PyModel LLC. MIT [license](LICENSE).
+© 2026 PyModel LLC; the ci-speedup, ci-score and ci-secure engines © 2026 StarSling.
+MIT [license](LICENSE).
 
 ### First audit and verification
 
