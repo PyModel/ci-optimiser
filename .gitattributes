@@ -3,3 +3,6 @@
 .gitignore export-ignore
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
+
+# Archived workflows retain upstream bytes; the fixture manifest checks them.
+skills/ci-optimiser/ci-score/tests/fixtures/checkouts-src/**/*.fixture -text whitespace=-blank-at-eol

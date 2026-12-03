@@ -165,6 +165,8 @@ class ReleaseFlowTest(unittest.TestCase):
         bundle.mkdir(parents=True)
         (bundle / "SKILL.md").write_text("test fixture")
         (bundle / "LICENSE").write_text("test fixture")
+        (bundle / "shared").mkdir()
+        (bundle / "shared/product.py").write_text('VERSION = "0.1.1"  # x-release-please-version\n')
         self.event = {"action": "completed", "repository": dict(REPO), "workflow_run": run()}
         self.event_path = self.root / "event.json"
         self.output = self.root / "output"
@@ -328,7 +330,8 @@ class ReleaseFlowTest(unittest.TestCase):
                 self.assertEqual(self.api.writes, [])
 
     def test_version_manifest_or_changelog_drift_never_publishes(self):
-        for path in ("version.txt", ".release-please-manifest.json", "CHANGELOG.md"):
+        for path in ("version.txt", ".release-please-manifest.json", "CHANGELOG.md",
+                     "skills/ci-optimiser/shared/product.py"):
             target = self.root / path
             original = target.read_text()
             target.write_text(original.replace("0.1.1", "0.1.2"))
@@ -384,13 +387,18 @@ class RepositoryContractTest(unittest.TestCase):
         self.assertEqual(config["packages"]["."]["package-name"], "ci-optimiser")
         version = (ROOT / "version.txt").read_text().strip()
         self.assertEqual(json.loads((ROOT / ".release-please-manifest.json").read_text()), {".": version})
+        self.assertIn(f'VERSION = "{version}"  # x-release-please-version',
+                      (ROOT / release.PRODUCT_FILE).read_text())
         self.assertIn("## 0.1.0 (2026-11-20)", (ROOT / "CHANGELOG.md").read_text())
 
     def test_ci_keeps_full_queue_matrix_and_adds_repository_tests(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("merge_group:", workflow)
         self.assertIn('python: ["3.10", "3.x"]', workflow)
-        self.assertIn("--seconds 60 --label tests -- python ../../.github/run_repository_tests.py", workflow)
+        self.assertIn("--seconds 60 --label tests -- python .github/run_repository_tests.py", workflow)
+        shards = f"shard: [{', '.join(str(k) for k in range(1, release.TEST_SHARDS + 1))}]"
+        self.assertIn(shards, workflow)
+        self.assertIn(f'--shard "${{SHARD}}/{release.TEST_SHARDS}"', workflow)
         self.assertIn("needs: [test, workflow-lint]", workflow)
 
     def test_write_jobs_do_not_download_or_execute_pr_artifacts(self):

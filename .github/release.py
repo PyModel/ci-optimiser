@@ -20,9 +20,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 WORKFLOW_PATH = ".github/workflows/ci.yml"
+PRODUCT_FILE = "skills/ci-optimiser/shared/product.py"
+TEST_SHARDS = 8
 REQUIRED_JOBS = {
-    "test (3.10)": {"Checkout repository", "Set up Python", "Unit + packaging tests"},
-    "test (3.x)": {"Checkout repository", "Set up Python", "Unit + packaging tests"},
+    **{f"test ({python}, {shard}/{TEST_SHARDS})": {
+        "Checkout repository", "Set up Python", "Install test requirements", "Unit + packaging tests"}
+       for python in ("3.10", "3.x") for shard in range(1, TEST_SHARDS + 1)},
     "workflow-lint": {"Checkout repository", "Install verified actionlint", "Validate workflows"},
     "ci": {"Checkout repository", "Require success", "Read job timing evidence", "Enforce job budgets"},
 }
@@ -114,6 +117,9 @@ def validate_versions(root, tag):
     bundle = root / "skills/ci-optimiser"
     require((bundle / "SKILL.md").is_file() and (bundle / "LICENSE").is_file(),
             "installable skill entrypoint/license missing")
+    stamped = re.search(r'(?m)^VERSION = "([^"]+)"  # x-release-please-version$',
+                        (root / PRODUCT_FILE).read_text())
+    require(stamped is not None and stamped[1] == version, "bundle version differs from tag")
 
 
 def command(argv):
@@ -176,7 +182,8 @@ def verify_release_candidates(sha):
             and config.get("include-v-in-tag") is True
             and config.get("packages") == {".": {"package-name": "ci-optimiser",
                                                   "version-file": "version.txt",
-                                                  "changelog-path": "CHANGELOG.md"}},
+                                                  "changelog-path": "CHANGELOG.md",
+                                                  "extra-files": [PRODUCT_FILE]}},
             "release candidate policy no longer matches Release Please configuration")
     merged = 0
     seen = set()

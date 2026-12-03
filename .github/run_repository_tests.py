@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
-"""Run every bundled test and the repository-only policy tests."""
+"""Run every bundled test and the repository-only tests (pytest.ini testpaths).
+
+Extra arguments go to pytest, e.g. `-n 4 --shard 1/8` as CI runs one part.
+"""
 from pathlib import Path
-import os
 import sys
-import unittest
+
+import pytest
 
 
-def main():
+def main(argv: list[str]) -> int:
     root = Path(__file__).resolve().parent.parent
-    bundle = root / "skills/ci-optimiser"
-    # Preserve the installed suite's normal `python -m unittest` import/cwd
-    # contract even when this repository runner is launched from the root.
-    sys.path.insert(0, str(bundle))
-    os.chdir(bundle)
-    suite = unittest.TestSuite(
-        unittest.TestLoader().discover(str(directory))
-        for directory in (bundle / "tests", root / ".github/tests")
-    )
-    return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
+    return int(pytest.main(["-c", str(root / "pytest.ini"), "--rootdir", str(root), *argv]))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

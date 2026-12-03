@@ -276,7 +276,8 @@ def _stop(signum, _frame):
 def signal_handlers(ignore: bool = False):
     previous = {}
     try:
-        for signum in ((signal.SIGINT, signal.SIGTERM) if ignore else (signal.SIGTERM,)):
+        # Background launchers can leave SIGINT ignored in the child.
+        for signum in (signal.SIGINT, signal.SIGTERM):
             previous[signum] = signal.getsignal(signum)
             signal.signal(signum, signal.SIG_IGN if ignore else _stop)
         yield

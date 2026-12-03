@@ -3,6 +3,8 @@
 Apply the [strict contract](14-two-minute-ci.md) first. These are experiments,
 not defaults. Use [live research](16-live-research.md) to pick compatible current
 options; load [JS/TS migration guidance](15-toolchain-migration.md) only when relevant.
+For a GitHub Actions bottleneck, ci-speedup's [pattern catalog](../ci-speedup/references/optimization-patterns.md)
+names the measured anti-pattern and its fix recipe; the three rules in SKILL.md outrank any recipe.
 
 Each module: when it applies, the experiment, the counterexamples that make it a loss, and the gate. Facts dated 2026-11-01 come from [official sources](06-official-sources.md); re-check versions before quoting them. Config snippets: [recipes](07-config-recipes.md).
 

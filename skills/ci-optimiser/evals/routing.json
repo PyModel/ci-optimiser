@@ -1,0 +1,100 @@
+{
+ "_contract": "Which part of the ci-optimiser bundle answers which request. SKILL.md's routing table must agree; tests/test_routing.py guards both. Speed and cost language on GitHub Actions routes to ci-speedup; explicit grade/score/best-practice language to ci-score; security language to ci-secure; a bare or non-GitHub audit to the core audit.",
+ "routes": [
+  {
+   "prompt": "audit my CI",
+   "expected": "audit",
+   "why": "ambiguous middle: the bundle audit runs every engine on GitHub Actions"
+  },
+  {
+   "prompt": "check my CI",
+   "expected": "audit",
+   "why": "ambiguous middle: the bundle audit runs every engine on GitHub Actions"
+  },
+  {
+   "prompt": "review my CI setup",
+   "expected": "audit",
+   "why": "ambiguous middle: the bundle audit runs every engine on GitHub Actions"
+  },
+  {
+   "prompt": "why is CI slow",
+   "expected": "ci-speedup",
+   "why": "speed language"
+  },
+  {
+   "prompt": "cut our CI costs",
+   "expected": "ci-speedup",
+   "why": "cost language"
+  },
+  {
+   "prompt": "find CI optimization opportunities",
+   "expected": "ci-speedup",
+   "why": "optimization language"
+  },
+  {
+   "prompt": "is my CI healthy",
+   "expected": "ci-score",
+   "why": "hygiene language"
+  },
+  {
+   "prompt": "grade my CI",
+   "expected": "ci-score",
+   "why": "explicit grade"
+  },
+  {
+   "prompt": "what's our CI score",
+   "expected": "ci-score",
+   "why": "explicit score"
+  },
+  {
+   "prompt": "audit our CI against best practices",
+   "expected": "ci-score",
+   "why": "explicit best-practice language beats the bare-audit default"
+  },
+  {
+   "prompt": "how healthy is my CI config",
+   "expected": "ci-score",
+   "why": "hygiene language"
+  },
+  {
+   "prompt": "is our GitHub Actions setup following best practices",
+   "expected": "ci-score",
+   "why": "explicit best-practice language"
+  },
+  {
+   "prompt": "review our workflows for security issues",
+   "expected": "ci-secure",
+   "why": "security language routes to the security engine"
+  },
+  {
+   "prompt": "is my CI secure",
+   "expected": "ci-secure",
+   "why": "explicit security language"
+  },
+  {
+   "prompt": "add a security gate to our CI",
+   "expected": "ci-secure-gate",
+   "why": "installing the gate edits the repository"
+  },
+  {
+   "prompt": "verify a pushed speedup",
+   "expected": "ci-speedup-verify",
+   "why": "read existing CI evidence without starting more work"
+  },
+  {
+   "prompt": "guard against new workflow slowdowns",
+   "expected": "ci-speedup-guard",
+   "why": "add a local policy check for new performance regressions"
+  },
+  {
+   "prompt": "check a stale registry audit",
+   "expected": "maintainer",
+   "why": "the registry tools live only in the source checkout"
+  },
+  {
+   "prompt": "our GitLab pipelines are slow",
+   "expected": "audit",
+   "why": "non-GitHub providers use the core audit"
+  }
+ ]
+}

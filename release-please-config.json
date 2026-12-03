@@ -10,7 +10,10 @@
     ".": {
       "package-name": "ci-optimiser",
       "version-file": "version.txt",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "skills/ci-optimiser/shared/product.py"
+      ]
     }
   }
 }

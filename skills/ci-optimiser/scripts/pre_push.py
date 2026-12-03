@@ -101,6 +101,23 @@ def changed_paths(root, records):
     return head, changed
 
 
+def read_python_blob(batch, oid):
+    """Read one blob with a size check before consuming its body."""
+    query = oid.encode("ascii")
+    batch.stdin.write(query + b"\n")
+    batch.stdin.flush()
+    header = batch.stdout.readline(128).split()
+    if len(header) != 3 or header[:2] != [query, b"blob"] or not header[2].isdigit():
+        raise ValueError("Git evidence/check failed; could not read Python blob metadata")
+    size = int(header[2])
+    if size > MAX_SOURCE:
+        raise ValueError("changed Python file exceeds the syntax-check limit")
+    source = batch.stdout.read(size)
+    if len(source) != size or batch.stdout.read(1) != b"\n":
+        raise ValueError("Git evidence/check failed; incomplete Python blob")
+    return source
+
+
 def syntax_checks(root, head, changed):
     entries = git(root, "ls-tree", "-r", "-z", head).split(b"\0")
     objects = {}
@@ -109,18 +126,28 @@ def syntax_checks(root, head, changed):
             header, name = entry.split(b"\t", 1)
             mode, kind, oid = header.split()
             objects[name.decode("utf-8")] = (mode, kind, oid.decode("ascii"))
+    python_files = []
     for name in sorted(changed):
         mode, kind, oid = objects[name]
         if kind != b"blob" or mode not in {b"100644", b"100755"}:
             raise ValueError("changed symlinks/submodules need a separate reviewed check")
         if name.endswith(".py"):
-            if int(git(root, "cat-file", "-s", oid)) > MAX_SOURCE:
-                raise ValueError("changed Python file exceeds the syntax-check limit")
-            source = git(root, "cat-file", "blob", oid)
+            python_files.append((name, oid))
+    if not python_files:
+        return
+    # Start Git once, but keep only one capped blob in memory at a time.
+    command = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "cat-file", "--batch"]
+    with subprocess.Popen(command, cwd=root, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as batch:
+        for name, oid in python_files:
+            source = read_python_blob(batch, oid)
             try:
                 compile(source, name, "exec", dont_inherit=True)
             except (SyntaxError, ValueError) as exc:
                 raise ValueError("Python syntax failed for " + json.dumps(name)) from exc
+        batch.stdin.close()
+        if batch.wait():
+            raise ValueError("Git evidence/check failed; could not finish reading Python blobs")
 
 
 def repository_contracts(root):

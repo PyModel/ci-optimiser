@@ -53,11 +53,18 @@ class PrePushTest(unittest.TestCase):
             git(root, "init", "-q")
             name = "a $(touch marker).py"
             (root / name).write_text("value = 1\n")
-            git(root, "add", "--", name)
+            later = "z.py"
+            source = b'# coding: latin-1\nlabel = "caf\xe9"'
+            (root / later).write_bytes(source)
+            git(root, "add", "--", name, later)
             git(root, "commit", "-qm", "fixture")
             first = git(root, "rev-parse", "HEAD")
             with patch.object(pre_push, "repository_contracts"), redirect_stderr(io.StringIO()):
-                pre_push.check_push(root, update(first))
+                with patch.object(pre_push, "MAX_SOURCE", len(source)):
+                    pre_push.check_push(root, update(first))
+                with patch.object(pre_push, "MAX_SOURCE", len(source) - 1):
+                    with self.assertRaisesRegex(ValueError, "exceeds the syntax-check limit"):
+                        pre_push.check_push(root, update(first))
                 self.assertFalse((root / "marker").exists())
                 (root / name).write_text("value =\n")
                 with self.assertRaisesRegex(ValueError, "commit or stash"):
