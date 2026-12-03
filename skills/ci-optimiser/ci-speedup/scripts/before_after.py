@@ -541,8 +541,7 @@ class GhVerificationClient:
 
     @staticmethod
     def _text(endpoint: str) -> str | None:
-        from collect_runs import (_ESCAPE_FLAG, _flag_was_rejected,
-                                  _strip_terminal_escapes)
+        from speedup_gh_transport import _ESCAPE_FLAG, _flag_was_rejected, _strip_terminal_escapes
 
         command = ["gh", "api", _ESCAPE_FLAG, endpoint]
         try:

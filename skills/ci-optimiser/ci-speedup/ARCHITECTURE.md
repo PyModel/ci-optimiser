@@ -127,7 +127,7 @@ the only renderer.)
 ### 2.0 The gh choke point (`GhClient`) — no silent drops
 
 Every GitHub byte the skill reads passes through `GhClient.json()` / `.text()`
-in `collect_runs.py`, so the correctness rules that protect the *sample* are
+in `scripts/speedup_gh_transport.py`, so the correctness rules that protect the *sample* are
 stated once, there:
 
 The one rule underneath all of them: **a truncated or incomplete sample must never

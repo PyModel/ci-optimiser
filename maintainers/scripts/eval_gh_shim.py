@@ -68,10 +68,10 @@ def _not_found() -> int:
 
 def _fixture(endpoint: str):
     sys.path.insert(0, os.environ.get("EVAL_GH_SCRIPTS", ""))
-    import collect_runs  # the skill's own endpoint -> filename mapping
+    import speedup_gh_transport as gh_transport  # the skill's own endpoint -> filename mapping
     root = Path(os.environ.get("CI_SPEEDUP_GH_FIXTURES", ""))
     for ext in ("json", "txt"):
-        p = root / collect_runs._fixture_name(endpoint, ext)
+        p = root / gh_transport._fixture_name(endpoint, ext)
         if p.is_file():
             return p
     return None

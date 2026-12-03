@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests"))
 import test_offline_pipeline_e2e as e2e  # noqa: E402
+from speedup_gh_transport import _fixture_name  # noqa: E402
 
 # The e2e test brackets the time-dependent monthly-volume fixture over ~30
 # seconds; an agent reaches the data pass minutes after scaffolding, so the
@@ -38,7 +39,7 @@ def main(sandbox: Path, aux: Path) -> None:
         for wf in wf_ids:
             for event in ("", "&event=pull_request"):
                 ep = f"repos/{e2e._REPO}/actions/workflows/{wf}/runs?per_page=1{event}&created=>={since}"
-                (replay / e2e.cr._fixture_name(ep, "json")).write_text(body, encoding="utf-8")
+                (replay / _fixture_name(ep, "json")).write_text(body, encoding="utf-8")
     print(f"CI_SPEEDUP_GH_FIXTURES={replay}")
     print(f"EVAL_GH_SHIM_REPO={e2e._REPO}")
 

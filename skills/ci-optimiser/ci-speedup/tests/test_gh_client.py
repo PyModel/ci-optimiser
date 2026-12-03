@@ -1,11 +1,11 @@
-"""Unit tests for ``GhClient`` in collect_runs.py.
+"""Unit tests for ``GhClient`` in speedup_gh_transport.py.
 
 ``GhClient`` is the wrapper every GitHub API byte flows through, and its
 error-classification logic — the ``allow_missing`` rule deciding whether a
 failure counts as "data unavailable" (fine) or a collection error (trips the
 report's partial-coverage banner) — had zero direct tests before this file.
 These pin the live-path semantics (no ``CI_SPEEDUP_GH_FIXTURES`` replay branch
-in this checkout) by monkeypatching ``collect_runs.subprocess.run`` with a
+in this checkout) by monkeypatching ``gh_transport.subprocess.run`` with a
 canned ``subprocess.CompletedProcess``.
 
 Run from the repo root:
@@ -23,6 +23,7 @@ import time
 import pytest
 
 import collect_runs
+import speedup_gh_transport as gh_transport  # noqa: E402
 from collect_runs import GhClient
 
 
@@ -63,13 +64,13 @@ def _ok(body: str) -> str:
 
 
 def _patch_run(monkeypatch, fake):
-    """Install `fake` (callable or exception instance/class) as collect_runs.subprocess.run."""
+    """Install `fake` (callable or exception instance/class) as gh_transport.subprocess.run."""
     if isinstance(fake, BaseException) or (isinstance(fake, type) and issubclass(fake, BaseException)):
         def _raiser(*_a, **_kw):
             raise fake
-        monkeypatch.setattr(collect_runs.subprocess, "run", _raiser)
+        monkeypatch.setattr(gh_transport.subprocess, "run", _raiser)
     else:
-        monkeypatch.setattr(collect_runs.subprocess, "run", fake)
+        monkeypatch.setattr(gh_transport.subprocess, "run", fake)
 
 
 # -----------------------------------------------------------------------
@@ -516,7 +517,7 @@ _RATE_LIMITED = _gh_i("HTTP/2.0 403 Forbidden",
 def no_sleep(monkeypatch):
     """Capture backoff sleeps instead of serving them."""
     slept: list[float] = []
-    monkeypatch.setattr(collect_runs.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda s: slept.append(s))
     return slept
 
 
@@ -555,12 +556,12 @@ def test_the_header_split_returns_the_body_untouched():
     silently. Pin the exact captured wire shape — and pin that stdout with NO header
     block at all degrades to the raw body rather than losing it."""
     body = "2026-07-11T19:13:19.5Z Current runner version: '2.335.1'\n\nsecond para\n"
-    status, headers, got = collect_runs._split_headers_body(
+    status, headers, got = gh_transport._split_headers_body(
         _gh_i("HTTP/1.1 200 OK", headers="X-Ratelimit-Reset: 1783800312\r\n", body=body))
     assert status == 200
     assert headers["x-ratelimit-reset"] == "1783800312"
     assert got == body, "the body must survive the split byte-for-byte"
-    assert collect_runs._split_headers_body("raw body, no headers") == (
+    assert gh_transport._split_headers_body("raw body, no headers") == (
         None, {}, "raw body, no headers")
 
 
@@ -583,7 +584,7 @@ def test_the_header_split_on_a_real_job_log_success_response():
         "x-ratelimit-remaining: 4987\r\n"
         "\r\n"
         + log)
-    status, headers, body = collect_runs._split_headers_body(stdout)
+    status, headers, body = gh_transport._split_headers_body(stdout)
     assert status == 200
     assert headers["x-ratelimit-remaining"] == "4987"
     assert body == log, "a job log must cross the seam whole"
@@ -601,7 +602,7 @@ def test_an_unterminated_header_block_returns_the_RAW_stdout_not_an_empty_body()
     fetched-but-empty log instead of a gap. Degrade to the RAW stdout instead: nothing
     is ever silently dropped."""
     stdout = "HTTP/2.0 200 OK\nx-ratelimit-remaining: 42\nthe body, unterminated"
-    status, headers, body = collect_runs._split_headers_body(stdout)
+    status, headers, body = gh_transport._split_headers_body(stdout)
     assert body == stdout, "an unterminated header block must not eat the body"
     assert (status, headers) == (None, {})
 
@@ -613,7 +614,7 @@ def test_the_header_split_does_not_materialize_every_line_of_a_big_body():
     log = "x" * (4 * 1024 * 1024) + "\n\ntrailing\n"
     stdout = "HTTP/2.0 200 OK\r\ncontent-type: text/plain\r\n\r\n" + log
     t0 = time.perf_counter()
-    status, _headers, body = collect_runs._split_headers_body(stdout)
+    status, _headers, body = gh_transport._split_headers_body(stdout)
     elapsed = time.perf_counter() - t0
     assert status == 200 and body == log
     assert elapsed < 0.5, f"the split took {elapsed:.3f}s on a 4MB body"
@@ -621,12 +622,12 @@ def test_the_header_split_does_not_materialize_every_line_of_a_big_body():
 
 @pytest.mark.parametrize("stderr", [_SECONDARY, _PRIMARY, _TOO_MANY])
 def test_rate_limit_is_classified_not_confused_with_a_404(stderr):
-    assert collect_runs._classify_gh_failure(stderr) == "rate_limit"
-    assert collect_runs._classify_gh_failure("gh: Not Found (HTTP 404)") == "not_found"
+    assert gh_transport._classify_gh_failure(stderr) == "rate_limit"
+    assert gh_transport._classify_gh_failure("gh: Not Found (HTTP 404)") == "not_found"
     # A plain 403 (no admin on the audited repo) is NOT a rate limit.
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "gh: Must have admin rights to Repository. (HTTP 403)") == "forbidden"
-    assert collect_runs._classify_gh_failure("gh: Bad gateway (HTTP 502)") == "server_error"
+    assert gh_transport._classify_gh_failure("gh: Bad gateway (HTTP 502)") == "server_error"
 
 
 def test_a_rate_limit_with_no_parseable_status_is_still_a_rate_limit():
@@ -635,8 +636,8 @@ def test_a_rate_limit_with_no_parseable_status_is_still_a_rate_limit():
     "exceeded a secondary rate limit" then fell through to `other`: no retry, and on
     an `allow_missing` call not even counted — the exact silent-truncation bug this
     PR exists to fix, reachable through the one line that decides."""
-    assert collect_runs._classify_gh_failure(_SECONDARY_NO_STATUS) == "rate_limit"
-    assert collect_runs._classify_gh_failure("You have triggered an abuse detection "
+    assert gh_transport._classify_gh_failure(_SECONDARY_NO_STATUS) == "rate_limit"
+    assert gh_transport._classify_gh_failure("You have triggered an abuse detection "
                                              "mechanism.") == "rate_limit"
 
 
@@ -650,7 +651,7 @@ def test_a_status_less_rate_limit_is_retried_and_counted(monkeypatch, no_sleep):
     _patch_run(monkeypatch, _run)
     client = GhClient()
     assert client.json("repos/o/r/rulesets", allow_missing=True) is None
-    assert len(calls) == collect_runs._GH_MAX_ATTEMPTS, "a rate limit must be retried"
+    assert len(calls) == gh_transport._GH_MAX_ATTEMPTS, "a rate limit must be retried"
     assert client.errors == 1, "a rate-limit block is a coverage gap, even allow_missing"
 
 
@@ -661,11 +662,11 @@ def test_a_status_less_rate_limit_is_retried_and_counted(monkeypatch, no_sleep):
     ("gh: Requires authentication (HTTP 403)", 403),
 ])
 def test_expired_or_rejected_credentials_are_classified_as_auth_failures(stderr, status):
-    assert collect_runs._classify_gh_failure(stderr, status) == "auth"
+    assert gh_transport._classify_gh_failure(stderr, status) == "auth"
 
 
 def test_permission_403_is_not_mistaken_for_an_expired_token():
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "gh: Resource not accessible by integration (HTTP 403)", 403,
     ) == "forbidden"
 
@@ -711,7 +712,7 @@ def test_auth_at_start_does_not_claim_token_stopped_partway(monkeypatch):
 
 
 def test_auth_words_cannot_override_rate_limit_headers():
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "Bad credentials", 403, {"x-ratelimit-remaining": "0"}) == "rate_limit"
 
 
@@ -838,7 +839,7 @@ def test_rate_limited_plain_403s_on_job_fetches_never_trip_the_auth_breaker(
         monkeypatch):
     """A 403 that carries rate-limit evidence is a rate limit, even with a
     bare Forbidden body; it must not be promoted to a dead token."""
-    monkeypatch.setattr(collect_runs.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda *_: None)
     calls: list[list[str]] = []
 
     def _run(cmd, *args, **kwargs):
@@ -952,7 +953,7 @@ def test_rate_limit_honors_retry_after_header(monkeypatch, no_sleep):
     ]))
     client = GhClient()
     assert client.json("repos/o/r") is None
-    assert 42.0 <= no_sleep[0] <= 42.0 + collect_runs._GH_JITTER_S
+    assert 42.0 <= no_sleep[0] <= 42.0 + gh_transport._GH_JITTER_S
     # Every attempt is blocked, so the retries exhaust: a REAL coverage gap. `errors` is
     # the only channel to the partial-coverage banner, so every failure-to-exhaustion
     # test asserts it — a test that checks only the None return is half a test.
@@ -984,7 +985,7 @@ def test_an_almost_expired_reset_still_waits_githubs_one_minute_floor(monkeypatc
     ]))
     client = GhClient()
     assert client.json("repos/o/r") is None
-    assert no_sleep[0] >= collect_runs._GH_RATE_LIMIT_FLOOR_S
+    assert no_sleep[0] >= gh_transport._GH_RATE_LIMIT_FLOOR_S
     assert client.errors == 1, "an exhausted rate limit is a counted coverage gap"
 
 
@@ -992,7 +993,7 @@ def test_a_huge_reset_is_clamped_to_the_max_backoff(monkeypatch, no_sleep):
     """A PRIMARY-limit reset can be an hour out. Hanging the whole audit on it is
     worse than spending the attempt budget and surfacing a loud gap."""
     now = 1_800_000_000.0
-    monkeypatch.setattr(collect_runs.time, "time", lambda: now)
+    monkeypatch.setattr(gh_transport.time, "time", lambda: now)
     _patch_run(monkeypatch, _script([
         _completed(returncode=1, stderr=_PRIMARY,
                    stdout=_gh_i("HTTP/2.0 403 Forbidden",
@@ -1009,28 +1010,28 @@ def test_a_huge_reset_is_clamped_to_the_max_backoff(monkeypatch, no_sleep):
 
     monkeypatch.setattr(client, "_record_block", record_then_advance)
     assert client.json("repos/o/r") is None
-    assert all(s <= collect_runs._GH_MAX_BACKOFF_S for s in no_sleep)
-    assert no_sleep[0] == collect_runs._GH_MAX_BACKOFF_S
+    assert all(s <= gh_transport._GH_MAX_BACKOFF_S for s in no_sleep)
+    assert no_sleep[0] == gh_transport._GH_MAX_BACKOFF_S
     assert client.errors == 1, "an exhausted rate limit is a counted coverage gap"
 
 
 def test_a_worker_joins_only_the_remainder_of_a_capped_backoff(monkeypatch, no_sleep):
     now = 1_800_000_000.0
-    monkeypatch.setattr(collect_runs.time, "time", lambda: now)
+    monkeypatch.setattr(gh_transport.time, "time", lambda: now)
     client = GhClient()
-    client._record_block(collect_runs._GH_MAX_BACKOFF_S)
+    client._record_block(gh_transport._GH_MAX_BACKOFF_S)
     now += 20.0
 
     client._sleep_until_unblocked()
 
-    assert no_sleep == [collect_runs._GH_MAX_BACKOFF_S - 20.0]
+    assert no_sleep == [gh_transport._GH_MAX_BACKOFF_S - 20.0]
 
 
 def test_rate_limit_without_headers_waits_githubs_documented_one_minute_floor(monkeypatch, no_sleep):
     _patch_run(monkeypatch, _script([_completed(returncode=1, stderr=_SECONDARY)]))
     client = GhClient()
     assert client.json("repos/o/r") is None
-    assert no_sleep[0] >= collect_runs._GH_RATE_LIMIT_FLOOR_S
+    assert no_sleep[0] >= gh_transport._GH_RATE_LIMIT_FLOOR_S
     assert client.errors == 1, "an exhausted rate limit is a counted coverage gap"
 
 
@@ -1040,7 +1041,7 @@ def test_a_rate_limit_block_pauses_every_worker_not_just_the_one_that_hit_it(mon
     us to back off from, and the audit ends with 8 coverage gaps instead of one pause.
     `_record_block` publishes it; `_sleep_until_unblocked` makes the others wait."""
     slept: list[float] = []
-    monkeypatch.setattr(collect_runs.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda s: slept.append(s))
     client = GhClient()
     client._record_block(60.0)               # worker A hits the limit
     client._sleep_until_unblocked()          # worker B, mid-flight, must wait it out
@@ -1061,7 +1062,7 @@ def test_a_worker_that_wakes_into_an_EXTENDED_block_sleeps_again(monkeypatch):
         if len(slept) == 1:                  # another worker extends the block
             client._record_block(120.0)      # while this one is asleep
 
-    monkeypatch.setattr(collect_runs.time, "sleep", _sleep)
+    monkeypatch.setattr(gh_transport.time, "sleep", _sleep)
     client._record_block(30.0)
     client._sleep_until_unblocked()
     assert len(slept) == 2, "a block extended mid-sleep must be waited out too"
@@ -1075,7 +1076,7 @@ def test_rate_limit_backoff_is_jittered_so_workers_do_not_wake_in_lockstep(monke
     headers = {"retry-after": "30"}
     waits = {client._rate_limit_wait(headers, 1) for _ in range(20)}
     assert len(waits) > 1, "no jitter on the rate-limit path — 8 threads wake together"
-    assert all(30.0 <= w <= 30.0 + collect_runs._GH_JITTER_S for w in waits)
+    assert all(30.0 <= w <= 30.0 + gh_transport._GH_JITTER_S for w in waits)
 
 
 def test_exhausted_rate_limit_is_a_loud_coverage_gap_not_a_silent_none(monkeypatch, no_sleep, caplog):
@@ -1092,7 +1093,7 @@ def test_exhausted_rate_limit_is_a_loud_coverage_gap_not_a_silent_none(monkeypat
     with caplog.at_level(logging.WARNING, logger="collect_runs"):
         got = client.json("repos/o/r/commits/sha/check-runs?per_page=100")
     assert got is None
-    assert len(calls) == collect_runs._GH_MAX_ATTEMPTS
+    assert len(calls) == gh_transport._GH_MAX_ATTEMPTS
     assert client.errors == 1, "a rate-limit block is a coverage gap, not an empty result"
     loud = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     assert any("GAVE UP" in m and "COVERAGE GAP" in m for m in loud)
@@ -1129,8 +1130,8 @@ def test_exhausted_5xx_is_retried_exactly_max_attempts_times_and_counted(monkeyp
     _patch_run(monkeypatch, _run)
     client = GhClient()
     assert client.text("repos/o/r/actions/jobs/1/logs") is None
-    assert len(calls) == collect_runs._GH_MAX_ATTEMPTS
-    assert len(no_sleep) == collect_runs._GH_MAX_ATTEMPTS - 1
+    assert len(calls) == gh_transport._GH_MAX_ATTEMPTS
+    assert len(no_sleep) == gh_transport._GH_MAX_ATTEMPTS - 1
     assert client.errors == 1
 
 
@@ -1146,7 +1147,7 @@ def test_a_timeout_is_retried_and_counted_even_when_allow_missing(monkeypatch, n
     _patch_run(monkeypatch, _run)
     client = GhClient()
     assert client.text("repos/o/r/actions/jobs/1/logs", allow_missing=True) is None
-    assert len(calls) == collect_runs._GH_MAX_ATTEMPTS, "a timeout must be retried"
+    assert len(calls) == gh_transport._GH_MAX_ATTEMPTS, "a timeout must be retried"
     assert client.errors == 1, "an exhausted timeout is a coverage gap, not an absence"
 
 
@@ -1500,17 +1501,17 @@ def test_the_breaker_trips_after_consecutive_rate_limit_giveups(monkeypatch, no_
     _patch_run(monkeypatch, lambda *a, **kw: _completed(
         returncode=1, stderr=_SECONDARY))
     client = GhClient()
-    for _ in range(collect_runs._GH_MAX_GIVEUPS):
+    for _ in range(gh_transport._GH_MAX_GIVEUPS):
         assert client.json("repos/o/r/actions/runs") is None
     assert client.gave_up
-    assert client.errors == collect_runs._GH_MAX_GIVEUPS, (
+    assert client.errors == gh_transport._GH_MAX_GIVEUPS, (
         "every exhausted call is a coverage gap and must count toward the banner")
 
 
 def test_a_tripped_breaker_short_circuits_WITHOUT_sleeping_or_spawning_gh(monkeypatch):
     slept: list[float] = []
     calls: list[list[str]] = []
-    monkeypatch.setattr(collect_runs.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda s: slept.append(s))
     _patch_run(monkeypatch, lambda cmd, *a, **kw: calls.append(cmd) or _completed(returncode=0, stdout=_ok("{}")))
     client = GhClient()
     client._trip_breaker("test")
@@ -1526,9 +1527,9 @@ def test_a_transient_block_that_clears_does_NOT_trip_the_breaker(monkeypatch, no
     """The breaker must fire on a SUSTAINED block, not on two unlucky calls spread
     across an otherwise healthy audit — otherwise it aborts a run that would have
     finished. A success resets the consecutive-give-up count."""
-    script = [_completed(returncode=1, stderr=_SECONDARY)] * collect_runs._GH_MAX_ATTEMPTS
+    script = [_completed(returncode=1, stderr=_SECONDARY)] * gh_transport._GH_MAX_ATTEMPTS
     script += [_completed(returncode=0, stdout=_ok('{"ok": true}'))]
-    script += [_completed(returncode=1, stderr=_SECONDARY)] * collect_runs._GH_MAX_ATTEMPTS
+    script += [_completed(returncode=1, stderr=_SECONDARY)] * gh_transport._GH_MAX_ATTEMPTS
     _patch_run(monkeypatch, _script(script))
     client = GhClient()
     assert client.json("repos/o/r/a") is None        # give-up #1
@@ -1541,9 +1542,9 @@ def test_a_transient_block_that_clears_does_NOT_trip_the_breaker(monkeypatch, no
 def test_the_cumulative_backoff_budget_also_trips_the_breaker(monkeypatch):
     """Even without consecutive give-ups, an audit that has already spent its whole
     backoff budget waiting is not going to finish inside a useful wall-clock."""
-    monkeypatch.setattr(collect_runs.time, "sleep", lambda s: None)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda s: None)
     client = GhClient()
-    client._spend_backoff(collect_runs._GH_TOTAL_BACKOFF_BUDGET_S + 1)
+    client._spend_backoff(gh_transport._GH_TOTAL_BACKOFF_BUDGET_S + 1)
     assert client.gave_up
 
 
@@ -1604,12 +1605,12 @@ def test_every_sustained_failure_class_trips_the_breaker_in_bounded_time(
     assert client.gave_up, f"a sustained {label} must trip the global breaker"
     # The bound: at most one full attempt budget per give-up allowed before the trip.
     # Everything after short-circuits with NO subprocess and NO sleep.
-    budget = collect_runs._GH_MAX_ATTEMPTS * collect_runs._GH_MAX_GIVEUPS
+    budget = gh_transport._GH_MAX_ATTEMPTS * gh_transport._GH_MAX_GIVEUPS
     assert len(calls) <= budget, (
         f"{len(calls)} subprocesses spawned for a sustained {label} — the breaker did "
         f"not bound it (budget {budget})")
-    assert sum(no_sleep) <= (collect_runs._GH_TOTAL_BACKOFF_BUDGET_S
-                             + collect_runs._GH_MAX_BACKOFF_S)
+    assert sum(no_sleep) <= (gh_transport._GH_TOTAL_BACKOFF_BUDGET_S
+                             + gh_transport._GH_MAX_BACKOFF_S)
     # Every blocked call — including the ones short-circuited by the breaker — is a
     # coverage gap the banner must see.
     assert client.errors == 200
@@ -1619,10 +1620,10 @@ def test_a_transient_5xx_that_clears_does_NOT_trip_the_breaker(monkeypatch, no_s
     """The breaker fires on a SUSTAINED failure. A 5xx burst that clears must not abort
     an audit that would have finished — the same rule the rate-limit path already had."""
     script = [_completed(returncode=1, stderr="gh: Server Error (HTTP 502)")] \
-        * collect_runs._GH_MAX_ATTEMPTS
+        * gh_transport._GH_MAX_ATTEMPTS
     script += [_completed(returncode=0, stdout=_ok('{"ok": true}'))]
     script += [_completed(returncode=1, stderr="gh: Server Error (HTTP 502)")] \
-        * collect_runs._GH_MAX_ATTEMPTS
+        * gh_transport._GH_MAX_ATTEMPTS
     _patch_run(monkeypatch, _script(script))
     client = GhClient()
     assert client.json("repos/o/r/a") is None          # give-up #1
@@ -1656,19 +1657,19 @@ def test_a_403_with_an_exhausted_bucket_is_a_rate_limit_even_without_the_keyword
     before the fix: 200 rate-limited job-log fetches, 0 errors, silent. The response's
     own `x-ratelimit-remaining: 0` was in hand the whole time."""
     bland = _gh_i("HTTP/2.0 403 Forbidden", headers="x-ratelimit-remaining: 0\r\n")
-    assert collect_runs._split_headers_body(bland)[1]["x-ratelimit-remaining"] == "0"
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._split_headers_body(bland)[1]["x-ratelimit-remaining"] == "0"
+    assert gh_transport._classify_gh_failure(
         "gh: Forbidden (HTTP 403)", 403,
         {"x-ratelimit-remaining": "0"}) == "rate_limit"
     # `retry-after` is the same evidence by another name.
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "gh: Forbidden (HTTP 403)", 403, {"retry-after": "60"}) == "rate_limit"
     # A genuine permission 403 (a fresh bucket, no retry-after) stays `forbidden`.
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "gh: Must have admin rights (HTTP 403)", 403,
         {"x-ratelimit-remaining": "4998"}) == "forbidden"
     # A 404 served while the bucket happens to read 0 is still a 404.
-    assert collect_runs._classify_gh_failure(
+    assert gh_transport._classify_gh_failure(
         "gh: Not Found (HTTP 404)", 404, {"x-ratelimit-remaining": "0"}) == "not_found"
 
     # ...and end to end: the bland 403 is now RETRIED and COUNTED on an
@@ -1720,8 +1721,8 @@ def test_a_coloured_job_log_is_read_not_silently_dropped(monkeypatch):
     served 200 at ~450KB.
     """
     fake = _FakeGh()
-    monkeypatch.setattr(collect_runs.subprocess, "run", fake)
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport.subprocess, "run", fake)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
 
     body = GhClient().text("repos/o/r/actions/jobs/1/logs", allow_missing=True)
 
@@ -1733,8 +1734,8 @@ def test_the_escape_sequences_are_stripped_from_what_callers_see(monkeypatch):
     """gh withholds that output to protect the terminal; asking for it anyway
     moves the sanitising duty here. A job log is attacker-influenced content and
     is quoted into a rendered report."""
-    monkeypatch.setattr(collect_runs.subprocess, "run", _FakeGh())
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _FakeGh())
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
 
     body = GhClient().text("repos/o/r/actions/jobs/1/logs", allow_missing=True)
 
@@ -1744,8 +1745,8 @@ def test_the_escape_sequences_are_stripped_from_what_callers_see(monkeypatch):
 
 def test_a_gh_too_old_for_the_flag_still_returns_its_log(monkeypatch):
     fake = _FakeGh(supports_flag=False)
-    monkeypatch.setattr(collect_runs.subprocess, "run", fake)
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport.subprocess, "run", fake)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
     client = GhClient()
 
     body = client.text("repos/o/r/actions/jobs/1/logs", allow_missing=True)
@@ -1763,7 +1764,7 @@ def test_a_coloured_log_is_returned_stripped_whatever_the_client_calls_its_memo(
     the log, and the log must arrive without its colour codes. A client that never
     asks gets the refusal, returns None, and this fails on the assertion — not on
     a missing attribute."""
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True, raising=False)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True, raising=False)
     calls: list[list[str]] = []
 
     def _modern_gh(argv, **kwargs):
@@ -1771,7 +1772,7 @@ def test_a_coloured_log_is_returned_stripped_whatever_the_client_calls_its_memo(
         if "--allow-escape-sequences" in argv:
             return _completed(returncode=0, stdout=_OK_HEADERS + _COLOURED)
         return _completed(returncode=1, stdout=_OK_HEADERS, stderr=_REFUSAL)
-    monkeypatch.setattr(collect_runs.subprocess, "run", _modern_gh)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _modern_gh)
 
     body = GhClient().text("repos/o/r/actions/jobs/1/logs", allow_missing=True)
 
@@ -1796,8 +1797,8 @@ def test_the_fallback_reissue_is_paced_and_counted_like_any_other_live_call(monk
     rejection at once, so an unmetered re-issue is a burst of up to pool-width
     calls that neither the pacing nor the accounting ever saw."""
     fake = _FakeGh(supports_flag=False)
-    monkeypatch.setattr(collect_runs.subprocess, "run", fake)
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport.subprocess, "run", fake)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
     client = GhClient()
     spy = _SpyGovernor()
     client._governor = spy
@@ -1826,9 +1827,9 @@ def test_a_failure_that_is_not_a_flag_rejection_does_not_poison_the_memo(
     message itself must leave the memo True — otherwise one transient failure
     would silently downgrade every later log fetch to the plain call that gh
     refuses on coloured bodies."""
-    assert collect_runs._flag_was_rejected(stderr) is False
+    assert gh_transport._flag_was_rejected(stderr) is False
 
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
     calls: list[list[str]] = []
     seq = [
         _completed(returncode=1, stdout="HTTP/1.1 502 Bad Gateway\r\n\r\n", stderr=stderr),
@@ -1838,18 +1839,18 @@ def test_a_failure_that_is_not_a_flag_rejection_does_not_poison_the_memo(
     def _flaky_gh(argv, **kwargs):
         calls.append(list(argv))
         return seq.pop(0) if len(seq) > 1 else seq[0]
-    monkeypatch.setattr(collect_runs.subprocess, "run", _flaky_gh)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _flaky_gh)
 
     body = GhClient().text("repos/o/r/actions/jobs/1/logs", allow_missing=True)
 
     assert body is not None and "test_login" in body
-    assert collect_runs._ESCAPE_FLAG_SUPPORTED is True, "the memo must not flip on a non-flag failure"
+    assert gh_transport._ESCAPE_FLAG_SUPPORTED is True, "the memo must not flip on a non-flag failure"
     assert all("--allow-escape-sequences" in argv for argv in calls), (
         f"every attempt must keep asking for the coloured body: {calls}")
 
 
 def test_strip_keeps_the_whitespace_a_log_is_made_of_and_drops_the_rest():
-    strip = collect_runs._strip_terminal_escapes
+    strip = gh_transport._strip_terminal_escapes
     # Tab, newline and carriage return are ordinary log text (CRLF logs, progress
     # bars redrawn with \r, tab-indented stack traces) and must survive.
     assert strip("a\tb\r\nc\rd\n") == "a\tb\r\nc\rd\n"
@@ -1871,7 +1872,7 @@ def test_strip_removes_csi_sequences_with_private_parameter_bytes():
     — xterm's SGR-mouse reports (`ESC[<…M`), `ESC[=…h` screen modes and `ESC[>c`
     device attributes all appear in captured terminal output. Leaving them in
     would hand a rendered report a bare ESC followed by junk."""
-    strip = collect_runs._strip_terminal_escapes
+    strip = gh_transport._strip_terminal_escapes
     assert strip("\x1b[<35;10;5Mclick") == "click"
     assert strip("\x1b[=3hmode") == "mode"
     assert strip("\x1b[>cattrs") == "attrs"
@@ -1884,7 +1885,7 @@ def test_four_workers_rejected_at_once_flip_the_memo_once_and_reissue_once_each(
     never twice (a worker that re-reads the memo and re-tries the flag), never
     zero times (a worker that trusts another worker's re-issue for its own
     endpoint) — and the memo must end False."""
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
     n = 4
     barrier = threading.Barrier(n, timeout=5)
     lock = threading.Lock()
@@ -1898,7 +1899,7 @@ def test_four_workers_rejected_at_once_flip_the_memo_once_and_reissue_once_each(
             return _completed(returncode=1,
                               stderr="unknown flag: --allow-escape-sequences\n")
         return _completed(returncode=0, stdout=_OK_HEADERS + _COLOURED)
-    monkeypatch.setattr(collect_runs.subprocess, "run", _old_gh)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _old_gh)
 
     client = GhClient()
     endpoints = [f"repos/o/r/actions/jobs/{i}/logs" for i in range(n)]
@@ -1912,7 +1913,7 @@ def test_four_workers_rejected_at_once_flip_the_memo_once_and_reissue_once_each(
     for t in threads:
         t.join(timeout=10)
 
-    assert collect_runs._ESCAPE_FLAG_SUPPORTED is False
+    assert gh_transport._ESCAPE_FLAG_SUPPORTED is False
     assert all(results[ep] and "test_login" in results[ep] for ep in endpoints), results
     for ep in endpoints:
         flagged = [c for c in calls if c[-1] == ep and "--allow-escape-sequences" in c]
@@ -1927,7 +1928,7 @@ def test_four_workers_rejected_at_once_log_the_fallback_once_not_once_each(monke
     is written once — not once per worker that happened to be in flight at the
     instant of discovery. Under the prefetch pool that instant holds a pool-width
     of workers, and N identical lines for one event misreads as N events."""
-    monkeypatch.setattr(collect_runs, "_ESCAPE_FLAG_SUPPORTED", True)
+    monkeypatch.setattr(gh_transport, "_ESCAPE_FLAG_SUPPORTED", True)
     n = 4
     barrier = threading.Barrier(n, timeout=5)
 
@@ -1937,7 +1938,7 @@ def test_four_workers_rejected_at_once_log_the_fallback_once_not_once_each(monke
             return _completed(returncode=1,
                               stderr="unknown flag: --allow-escape-sequences\n")
         return _completed(returncode=0, stdout=_OK_HEADERS + _COLOURED)
-    monkeypatch.setattr(collect_runs.subprocess, "run", _old_gh)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _old_gh)
 
     client = GhClient()
     with caplog.at_level(logging.DEBUG, logger="collect_runs"):
@@ -1951,7 +1952,7 @@ def test_four_workers_rejected_at_once_log_the_fallback_once_not_once_each(monke
 
     fallback_lines = [r for r in caplog.records
                       if "does not support --allow-escape-sequences" in r.getMessage()]
-    assert collect_runs._ESCAPE_FLAG_SUPPORTED is False
+    assert gh_transport._ESCAPE_FLAG_SUPPORTED is False
     assert len(fallback_lines) == 1, (
         f"one discovery, one line; got {len(fallback_lines)} lines from {n} workers")
 # -----------------------------------------------------------------------
@@ -1984,8 +1985,8 @@ def test_two_threads_recording_colliding_endpoints_in_one_wave_raise_exactly_onc
     code both are provably past the check before either writes. On the fixed code the
     loser raises under the lock and never reaches the barrier, so the winner's wait
     times out and it simply proceeds — the barrier is a gate, not an assertion."""
-    fname = collect_runs._fixture_name(_COLLIDE_A, "json")
-    assert fname == collect_runs._fixture_name(_COLLIDE_B, "json")
+    fname = gh_transport._fixture_name(_COLLIDE_A, "json")
+    assert fname == gh_transport._fixture_name(_COLLIDE_B, "json")
     bodies = {_COLLIDE_A: '{"total_count": 1}', _COLLIDE_B: '{"total_count": 2}'}
     _patch_run(monkeypatch, lambda cmd, *a, **kw: _completed(stdout=_ok(bodies[cmd[-1]])))
 
@@ -2039,7 +2040,7 @@ def test_re_recording_the_same_endpoint_is_still_an_idempotent_overwrite(tmp_pat
     client.json(_COLLIDE_A)
     _patch_run(monkeypatch, lambda *a, **kw: _completed(stdout=_ok('{"n": 2}')))
     client.json(_COLLIDE_A)
-    fname = collect_runs._fixture_name(_COLLIDE_A, "json")
+    fname = gh_transport._fixture_name(_COLLIDE_A, "json")
     assert (tmp_path / fname).read_text(encoding="utf-8") == '{"n": 2}'
     assert list(tmp_path.iterdir()) == [tmp_path / fname], "no temp-file litter"
 
@@ -2055,7 +2056,7 @@ def test_an_interrupted_fixture_write_leaves_no_fixture_at_the_final_path(
     payload = '{"jobs": [' + ", ".join('{"id": %d}' % i for i in range(2000)) + "]}"
     _patch_run(monkeypatch, lambda *a, **kw: _completed(stdout=_ok(payload)))
     client = _record_client(monkeypatch, tmp_path)
-    fname = collect_runs._fixture_name(_COLLIDE_A, "json")
+    fname = gh_transport._fixture_name(_COLLIDE_A, "json")
     real_write_text = collect_runs.Path.write_text
 
     def _half_then_die(self, data, *a, **kw):
@@ -2081,7 +2082,7 @@ def test_a_failed_write_keeps_the_claim_so_a_collider_still_raises_and_a_retry_s
     re-record of A would silently overwrite it, which is the last-writer-wins corpus
     the guard exists to prevent. And A itself, re-requested, is not a collision: it
     lands normally, so a transient disk error costs nothing but one retry."""
-    fname = collect_runs._fixture_name(_COLLIDE_A, "json")
+    fname = gh_transport._fixture_name(_COLLIDE_A, "json")
     bodies = {_COLLIDE_A: '{"n": "a"}', _COLLIDE_B: '{"n": "b"}'}
     _patch_run(monkeypatch, lambda cmd, *a, **kw: _completed(stdout=_ok(bodies[cmd[-1]])))
     client = _record_client(monkeypatch, tmp_path)

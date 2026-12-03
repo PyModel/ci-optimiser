@@ -64,6 +64,7 @@ _FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "gh_replay"
 
 sys.path.insert(0, str(_SCRIPTS))
 import collect_runs as cr  # noqa: E402
+import speedup_gh_transport as gh_transport  # noqa: E402
 import blocking_path as bp  # noqa: E402
 
 # The synthetic repo/workflow the committed fixture corpus was recorded
@@ -853,7 +854,7 @@ def _replay_dir(tmp_path: Path) -> Path:
     dst = tmp_path / "gh_replay"
     shutil.copytree(_FIXTURES_DIR, dst)
     for endpoint in _monthly_volume_endpoints_bracket():
-        (dst / cr._fixture_name(endpoint, "json")).write_text(
+        (dst / gh_transport._fixture_name(endpoint, "json")).write_text(
             json.dumps({"total_count": 42}), encoding="utf-8")
     return dst
 
@@ -2219,7 +2220,7 @@ def test_collect_reads_pull_request_status_from_the_sampled_runs(tmp_path, monke
     uncredited row (declared, not sampled) - not a merge-wait finding credited
     off the declared trigger."""
     def all_push(fixtures):
-        page = fixtures / cr._fixture_name(
+        page = fixtures / gh_transport._fixture_name(
             f"repos/{_REPO}/actions/workflows/1003/runs?per_page=100", "json")
         doc = json.loads(page.read_text(encoding="utf-8"))
         for r in doc["workflow_runs"]:
@@ -2473,12 +2474,12 @@ def test_record_then_replay_round_trip_json(tmp_path, monkeypatch):
     rec_dir = tmp_path / "recorded"
     endpoint = f"repos/{_REPO}/actions/runs/777/jobs?per_page=100"
     payload = {"total_count": 1, "jobs": [{"id": 777, "name": "build"}]}
-    monkeypatch.setattr(cr.subprocess, "run", _canned_gh(json.dumps(payload)))
+    monkeypatch.setattr(gh_transport.subprocess, "run", _canned_gh(json.dumps(payload)))
     monkeypatch.setenv("CI_SPEEDUP_GH_RECORD", str(rec_dir))
     monkeypatch.delenv("CI_SPEEDUP_GH_FIXTURES", raising=False)
     recorded = cr.GhClient().json(endpoint)
     assert recorded == payload
-    fixture = rec_dir / cr._fixture_name(endpoint, "json")
+    fixture = rec_dir / gh_transport._fixture_name(endpoint, "json")
     assert fixture.is_file(), (
         f"record mode did not write {fixture.name} (the _fixture_name mapping)")
 
@@ -2486,7 +2487,7 @@ def test_record_then_replay_round_trip_json(tmp_path, monkeypatch):
     # subprocess in sight (patch it to raise, proving replay reads the file).
     monkeypatch.delenv("CI_SPEEDUP_GH_RECORD", raising=False)
     monkeypatch.setenv("CI_SPEEDUP_GH_FIXTURES", str(rec_dir))
-    monkeypatch.setattr(cr.subprocess, "run",
+    monkeypatch.setattr(gh_transport.subprocess, "run",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("spawned")))
     assert cr.GhClient().json(endpoint) == payload
 
@@ -2495,11 +2496,11 @@ def test_record_then_replay_round_trip_text(tmp_path, monkeypatch):
     rec_dir = tmp_path / "recorded"
     endpoint = f"repos/{_REPO}/actions/jobs/{_JOB_ID}/logs"
     log = "2026-06-25T10:00:00Z ##[group]Run npm test\n2026-06-25T10:03:00Z ok\n"
-    monkeypatch.setattr(cr.subprocess, "run", _canned_gh(log))
+    monkeypatch.setattr(gh_transport.subprocess, "run", _canned_gh(log))
     monkeypatch.setenv("CI_SPEEDUP_GH_RECORD", str(rec_dir))
     monkeypatch.delenv("CI_SPEEDUP_GH_FIXTURES", raising=False)
     assert cr.GhClient().text(endpoint) == log
-    assert (rec_dir / cr._fixture_name(endpoint, "txt")).is_file()
+    assert (rec_dir / gh_transport._fixture_name(endpoint, "txt")).is_file()
 
     monkeypatch.delenv("CI_SPEEDUP_GH_RECORD", raising=False)
     monkeypatch.setenv("CI_SPEEDUP_GH_FIXTURES", str(rec_dir))
@@ -2516,9 +2517,9 @@ def test_the_created_window_endpoints_no_longer_collide(tmp_path):
     ts = "2026-01-01T00:00:00Z"
     ep_ge = f"repos/{_REPO}/actions/workflows/{_WF_ID}/runs?per_page=1&created=>={ts}"
     ep_le = f"repos/{_REPO}/actions/workflows/{_WF_ID}/runs?per_page=1&created=<={ts}"
-    assert cr._fixture_name(ep_ge, "json") != cr._fixture_name(ep_le, "json")
-    assert "gte" in cr._fixture_name(ep_ge, "json")
-    assert "lte" in cr._fixture_name(ep_le, "json")
+    assert gh_transport._fixture_name(ep_ge, "json") != gh_transport._fixture_name(ep_le, "json")
+    assert "gte" in gh_transport._fixture_name(ep_ge, "json")
+    assert "lte" in gh_transport._fixture_name(ep_le, "json")
 
 
 def test_record_mode_RAISES_on_a_lossy_fixture_name_collision(tmp_path, monkeypatch):
@@ -2534,20 +2535,20 @@ def test_record_mode_RAISES_on_a_lossy_fixture_name_collision(tmp_path, monkeypa
     ep_a = f"repos/{_REPO}/actions/runs/1?x"
     ep_b = f"repos/{_REPO}/actions/runs/1&x"
     assert ep_a != ep_b
-    assert cr._fixture_name(ep_a, "json") == cr._fixture_name(ep_b, "json")
+    assert gh_transport._fixture_name(ep_a, "json") == gh_transport._fixture_name(ep_b, "json")
 
     rec_dir = tmp_path / "recorded"
     monkeypatch.setenv("CI_SPEEDUP_GH_RECORD", str(rec_dir))
     monkeypatch.delenv("CI_SPEEDUP_GH_FIXTURES", raising=False)
     client = cr.GhClient()
 
-    monkeypatch.setattr(cr.subprocess, "run", _canned_gh(json.dumps({"total_count": 1})))
+    monkeypatch.setattr(gh_transport.subprocess, "run", _canned_gh(json.dumps({"total_count": 1})))
     client.json(ep_a)                       # first write — fine
-    monkeypatch.setattr(cr.subprocess, "run", _canned_gh(json.dumps({"total_count": 2})))
+    monkeypatch.setattr(gh_transport.subprocess, "run", _canned_gh(json.dumps({"total_count": 2})))
     with pytest.raises(RuntimeError, match="collision"):
         client.json(ep_b)                   # second endpoint, same file — must FAIL
     # The first endpoint's body is intact: the collision refused to overwrite it.
-    written = json.loads((rec_dir / cr._fixture_name(ep_a, "json")).read_text())
+    written = json.loads((rec_dir / gh_transport._fixture_name(ep_a, "json")).read_text())
     assert written == {"total_count": 1}
     # Re-recording the SAME endpoint (an idempotent overwrite) is NOT a collision.
     client.json(ep_a)
@@ -2562,7 +2563,7 @@ def test_record_write_failure_does_not_raise(tmp_path, monkeypatch):
     rec_path.write_text("i am a file, not a directory", encoding="utf-8")
     endpoint = f"repos/{_REPO}"
     payload = {"default_branch": "main"}
-    monkeypatch.setattr(cr.subprocess, "run", _canned_gh(json.dumps(payload)))
+    monkeypatch.setattr(gh_transport.subprocess, "run", _canned_gh(json.dumps(payload)))
     monkeypatch.setenv("CI_SPEEDUP_GH_RECORD", str(rec_path))
     monkeypatch.delenv("CI_SPEEDUP_GH_FIXTURES", raising=False)
     # Returns the parsed response despite the un-writable record dir; no raise.
@@ -2635,7 +2636,7 @@ def test_replay_mode_never_spawns_a_subprocess(monkeypatch):
     because whoever runs the tests happens to have `gh` installed."""
     def _boom(*args, **kwargs):
         raise AssertionError("GhClient spawned a subprocess in replay mode")
-    monkeypatch.setattr(cr.subprocess, "run", _boom)
+    monkeypatch.setattr(gh_transport.subprocess, "run", _boom)
     monkeypatch.setenv("CI_SPEEDUP_GH_FIXTURES", str(_FIXTURES_DIR))
     client = cr.GhClient()
     assert client.available() is True
@@ -2645,16 +2646,16 @@ def test_replay_mode_never_spawns_a_subprocess(monkeypatch):
 
 
 def test_fixture_name_replaces_unsafe_chars():
-    assert cr._fixture_name("repos/o/r?a=1&b=2", "json") == "repos_o_r_a_1_b_2.json"
+    assert gh_transport._fixture_name("repos/o/r?a=1&b=2", "json") == "repos_o_r_a_1_b_2.json"
 
 
 def test_fixture_name_keeps_safe_chars_verbatim():
-    assert cr._fixture_name("repos/o/r_1.2-3", "txt") == "repos_o_r_1.2-3.txt"
+    assert gh_transport._fixture_name("repos/o/r_1.2-3", "txt") == "repos_o_r_1.2-3.txt"
 
 
 def test_fixture_name_truncates_and_hashes_long_endpoints():
     endpoint = "repos/o/r/" + "x" * 250
-    name = cr._fixture_name(endpoint, "json")
+    name = gh_transport._fixture_name(endpoint, "json")
     assert name.endswith(".json")
     stem = name[: -len(".json")]
     suffix = hashlib.sha256(endpoint.encode()).hexdigest()[:8]
@@ -2663,7 +2664,7 @@ def test_fixture_name_truncates_and_hashes_long_endpoints():
     # A different long endpoint sharing the same first 200 safe chars must not
     # collide - the whole point of hashing the FULL endpoint, not just the head.
     other = endpoint + "-different-tail"
-    assert cr._fixture_name(other, "json") != name
+    assert gh_transport._fixture_name(other, "json") != name
 
 
 # --- Tier-2 render guard -----------------------------------------------------

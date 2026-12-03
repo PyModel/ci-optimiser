@@ -62,13 +62,15 @@ def _endpoint_routes(path: Path) -> set[str]:
 
 
 def test_every_collector_request_family_is_priced():
-    routes = _endpoint_routes(_SCRIPTS / "collect_runs.py")
+    collector = _SCRIPTS / "collect_runs.py"
+    transport = _SCRIPTS / "speedup_gh_transport.py"
+    routes = _endpoint_routes(collector) | _endpoint_routes(transport)
     priced = {f.route for f in est.FAMILIES}
-    # The GraphQL lifecycle block is the client's only GraphQL caller.
-    assert "def graphql(" in (_SCRIPTS / "collect_runs.py").read_text(encoding="utf-8")
+    # The GraphQL transport must also be priced.
+    assert "def graphql(" in transport.read_text(encoding="utf-8")
     assert "graphql" in priced
     missing = sorted(routes - priced)
-    assert not missing, f"collect_runs.py requests unpriced families: {missing}"
+    assert not missing, f"collector requests unpriced families: {missing}"
     stale = sorted(priced - routes - {"graphql"})
     assert not stale, f"priced families the collector no longer requests: {stale}"
 

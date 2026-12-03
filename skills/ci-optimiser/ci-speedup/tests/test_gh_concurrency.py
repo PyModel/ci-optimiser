@@ -28,6 +28,7 @@ import pytest
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(_SCRIPTS))
 import collect_runs as cr  # noqa: E402
+import speedup_gh_transport as gh_transport  # noqa: E402
 
 
 # =============================================================================
@@ -37,17 +38,17 @@ import collect_runs as cr  # noqa: E402
 def test_route_key_collapses_ids_and_drops_the_query_string():
     # Two different runs' job listings are the SAME REST route. Query params never make a
     # new route, and neither does the owner/repo — GitHub templates those as parameters.
-    a = cr._route_key("repos/o/r/actions/runs/123/jobs?per_page=100&filter=all")
-    b = cr._route_key("repos/o/r/actions/runs/456/jobs?per_page=100")
+    a = gh_transport._route_key("repos/o/r/actions/runs/123/jobs?per_page=100&filter=all")
+    b = gh_transport._route_key("repos/o/r/actions/runs/456/jobs?per_page=100")
     assert a == b == "repos/*/*/actions/runs/*/jobs"
 
 
 def test_route_key_separates_genuinely_different_routes():
     keys = {
-        cr._route_key("repos/o/r/actions/runs/1/jobs?per_page=100"),
-        cr._route_key("repos/o/r/actions/workflows/7/runs?per_page=20"),
-        cr._route_key("repos/o/r/actions/jobs/9/logs"),
-        cr._route_key("repos/o/r/commits/abc/check-runs?per_page=100"),
+        gh_transport._route_key("repos/o/r/actions/runs/1/jobs?per_page=100"),
+        gh_transport._route_key("repos/o/r/actions/workflows/7/runs?per_page=20"),
+        gh_transport._route_key("repos/o/r/actions/jobs/9/logs"),
+        gh_transport._route_key("repos/o/r/commits/abc/check-runs?per_page=100"),
     }
     assert len(keys) == 4
 
@@ -61,17 +62,17 @@ def test_route_key_collapses_non_numeric_params_too():
     A route is the TEMPLATE, not the literal path: two SHAs are one route, two workflow
     files are one route, and two repos are one route."""
     # Per-SHA: `GET /repos/{owner}/{repo}/commits/{ref}/check-runs` is ONE route.
-    assert (cr._route_key("repos/o/r/commits/a1b2c3d4/check-runs?per_page=100")
-            == cr._route_key("repos/o/r/commits/deadbeef/check-runs?per_page=100")
+    assert (gh_transport._route_key("repos/o/r/commits/a1b2c3d4/check-runs?per_page=100")
+            == gh_transport._route_key("repos/o/r/commits/deadbeef/check-runs?per_page=100")
             == "repos/*/*/commits/*/check-runs")
     # Per-FILE: `GET /repos/{owner}/{repo}/contents/{path}` is ONE route — and `{path}`
     # contains slashes, so it must collapse whole, not segment by segment.
-    assert (cr._route_key("repos/o/r/contents/.github/workflows/ci.yml")
-            == cr._route_key("repos/o/r/contents/.github/workflows/release.yml")
+    assert (gh_transport._route_key("repos/o/r/contents/.github/workflows/ci.yml")
+            == gh_transport._route_key("repos/o/r/contents/.github/workflows/release.yml")
             == "repos/*/*/contents/*")
     # Per-REPO: a process auditing N repos is hitting ONE route, not N.
-    assert (cr._route_key("repos/octo/hello/actions/runs/1/jobs")
-            == cr._route_key("repos/other/world/actions/runs/2/jobs"))
+    assert (gh_transport._route_key("repos/octo/hello/actions/runs/1/jobs")
+            == gh_transport._route_key("repos/other/world/actions/runs/2/jobs"))
 
 
 class _FakeClock:
@@ -130,7 +131,7 @@ def test_the_governor_never_admits_more_than_the_documented_budget_in_any_60s():
         "repos/*/*/contents/*",
     ]
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(now=clock.now, sleep=clock.sleep)   # the SHIPPED constants
+    gov = gh_transport._RestRateLimiter(now=clock.now, sleep=clock.sleep)   # the SHIPPED constants
     admitted = 0
     while clock.t < 60.0:
         gov.acquire(routes[admitted % len(routes)])
@@ -140,7 +141,7 @@ def test_the_governor_never_admits_more_than_the_documented_budget_in_any_60s():
         f"GitHub's documented {_GITHUB_REST_POINTS_PER_MIN} points/min AGGREGATE secondary "
         "limit for the token; a 403 there burns retry budget and, exhausted, sample data")
     # And the arithmetic that guarantees it, stated directly.
-    assert cr._REST_BURST + cr._REST_RATE_PER_MIN <= _GITHUB_REST_POINTS_PER_MIN
+    assert gh_transport._REST_BURST + gh_transport._REST_RATE_PER_MIN <= _GITHUB_REST_POINTS_PER_MIN
 
 
 def test_the_budget_is_shared_across_routes_because_github_scores_the_token():
@@ -150,7 +151,7 @@ def test_the_budget_is_shared_across_routes_because_github_scores_the_token():
     the budget on one route and the NEXT route must be paced too, because there is one
     budget, and it belongs to the token."""
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
     for _ in range(10):
         gov.acquire("repos/*/*/actions/runs/*/jobs")     # burn the whole burst
     assert clock.slept == []
@@ -169,17 +170,17 @@ def test_the_check_run_and_contents_waves_are_paced_like_everything_else():
     This PR also makes the `contents` reads an 8-wide wave (they were serial), so "the
     governor covers them" is load-bearing, not cosmetic."""
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
     for i in range(60):                        # 60 DISTINCT SHAs
-        gov.acquire(cr._route_key(f"repos/o/r/commits/{i:08x}/check-runs?per_page=100"))
+        gov.acquire(gh_transport._route_key(f"repos/o/r/commits/{i:08x}/check-runs?per_page=100"))
     assert clock.t >= 49.0, (
         f"60 check-run fetches on 60 distinct SHAs were paced for {clock.t}s — a per-SHA "
         "bucket means no pacing at all")
 
     clock2 = _FakeClock()
-    gov2 = cr._RestRateLimiter(per_min=60, burst=10, now=clock2.now, sleep=clock2.sleep)
+    gov2 = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock2.now, sleep=clock2.sleep)
     for i in range(60):                        # 60 DISTINCT workflow files
-        gov2.acquire(cr._route_key(f"repos/o/r/contents/.github/workflows/w{i}.yml"))
+        gov2.acquire(gh_transport._route_key(f"repos/o/r/contents/.github/workflows/w{i}.yml"))
     assert clock2.t >= 49.0, (
         f"60 workflow `contents` reads were paced for {clock2.t}s — a per-FILE bucket "
         "means the newly-concurrent contents wave fires at full width, ungoverned")
@@ -189,7 +190,7 @@ def test_governor_lets_a_cold_start_burst_up_to_the_burst_allowance():
     # A cold start still bursts — just by `_REST_BURST` (a wave or so), not by a whole
     # minute's budget. So a small repo never notices the governor...
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
     for _ in range(10):
         gov.acquire("route/a")
     assert clock.slept == []          # 10 free tokens, zero pauses
@@ -202,7 +203,7 @@ def test_governor_paces_once_the_bucket_is_dry():
     # per_min=60 => 1 token/sec. Burn the burst, then each further call must wait
     # exactly the refill time for one token.
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
     for _ in range(10):
         gov.acquire("route/a")
     gov.acquire("route/a")
@@ -216,7 +217,7 @@ def test_governor_sustains_the_configured_rate_not_the_pool_width():
     # the sustained pace. Issue 3x the per-minute budget: after the burst, every further
     # call is paced, so the elapsed fake time must be at least the ~170 calls at 1/s.
     clock = _FakeClock()
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=clock.now, sleep=clock.sleep)
     for _ in range(180):
         gov.acquire("route/a")
     assert clock.t >= 169.0
@@ -237,7 +238,7 @@ def test_governor_paces_the_aggregate_across_threads():
         with lock:
             return clock.t
 
-    gov = cr._RestRateLimiter(per_min=60, burst=10, now=now, sleep=sleep)
+    gov = gh_transport._RestRateLimiter(per_min=60, burst=10, now=now, sleep=sleep)
 
     def worker() -> None:
         for _ in range(20):
@@ -276,7 +277,7 @@ def test_default_width_is_the_measured_safe_12_and_env_overridable():
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "12", out.stdout
     # The override must be WIRED (env-derived), not a bare literal a future edit could freeze.
-    src = (_SCRIPTS / "collect_runs.py").read_text(encoding="utf-8")
+    src = (_SCRIPTS / "speedup_gh_transport.py").read_text(encoding="utf-8")
     assert 'os.environ.get("CI_SPEEDUP_FETCH_CONCURRENCY"' in src, (
         "the width must stay env-overridable so an operator on a dedicated token can tune "
         "it without a code change")
@@ -328,15 +329,15 @@ def test_bad_and_out_of_range_overrides_degrade_safely_never_crash():
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "100", out.stdout
     # The governor must keep its worst-case 60s window inside the documented budget...
-    assert 0 < cr._REST_RATE_PER_MIN < _GITHUB_REST_POINTS_PER_MIN
-    assert 0 < cr._REST_BURST
-    assert cr._REST_BURST + cr._REST_RATE_PER_MIN <= _GITHUB_REST_POINTS_PER_MIN
+    assert 0 < gh_transport._REST_RATE_PER_MIN < _GITHUB_REST_POINTS_PER_MIN
+    assert 0 < gh_transport._REST_BURST
+    assert gh_transport._REST_BURST + gh_transport._REST_RATE_PER_MIN <= _GITHUB_REST_POINTS_PER_MIN
     # ...with REAL headroom, not a hair under the ceiling. The budget is the TOKEN's (the
     # user's shell and editor are on it too), GitHub says some endpoints cost more points
     # than a GET and does not publish which, and a 403 here still costs — backoff/retry
     # budget, and lost data if that budget is exhausted. A governor tuned to 94% of the
     # ceiling is not a safety margin.
-    assert cr._REST_BURST + cr._REST_RATE_PER_MIN <= 0.8 * _GITHUB_REST_POINTS_PER_MIN, (
+    assert gh_transport._REST_BURST + gh_transport._REST_RATE_PER_MIN <= 0.8 * _GITHUB_REST_POINTS_PER_MIN, (
         "the governor's worst-case 60s window leaves <20% of GitHub's documented budget "
         "for everything else on the token")
 
@@ -347,7 +348,7 @@ def test_prefetch_window_stays_coupled_to_the_fetch_width():
     silently decouple the buffer from the width (a raised override would no longer scale its
     peak-memory ceiling, or a lowered one would over-allocate). Pin the relationship."""
     assert cr._TEXT_WINDOW == 2 * cr._FETCH_CONCURRENCY
-    assert cr._TEXT_LOW_WATER == cr._FETCH_CONCURRENCY
+    assert gh_transport._TEXT_LOW_WATER == cr._FETCH_CONCURRENCY
 
 
 # =============================================================================
@@ -555,14 +556,14 @@ def _canned_gh(monkeypatch):
             return _sp.CompletedProcess(args=["gh"], returncode=returncode,
                                         stdout="", stderr=stderr)
         monkeypatch.delenv("CI_SPEEDUP_GH_FIXTURES", raising=False)
-        monkeypatch.setattr(cr.subprocess, "run", fake_run)
+        monkeypatch.setattr(gh_transport.subprocess, "run", fake_run)
         # These fixtures drive `GhClient._invoke`'s failure paths, and a rate-limit / 5xx
         # classification is now RETRIED with a jittered 60s+ backoff (post-merge: the live
         # core is main's `_invoke`). The accounting under test — a 403 still counts even
         # under allow_missing — is unchanged; only the retry sleeps are new, so serve them
         # as no-ops rather than actually waiting minutes. `_invoke` and `_sleep_until_
         # unblocked` both back off via `collect_runs.time.sleep`.
-        monkeypatch.setattr(cr.time, "sleep", lambda *_a, **_k: None)
+        monkeypatch.setattr(gh_transport.time, "sleep", lambda *_a, **_k: None)
     return _install
 
 
@@ -626,7 +627,7 @@ def test_an_undecodable_job_log_fails_one_call_not_the_whole_wave(monkeypatch):
             raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
         return _sp.CompletedProcess(args=args, returncode=0, stdout="ok", stderr="")
 
-    monkeypatch.setattr(cr.subprocess, "run", fake_run)
+    monkeypatch.setattr(gh_transport.subprocess, "run", fake_run)
     c = cr.GhClient()
     c.prefetch_text(["log/1", "log/bad", "log/2"])       # must NOT raise
     assert c.text("log/1") == "ok"
@@ -649,7 +650,7 @@ def test_an_emfile_spawning_the_nth_gh_fails_one_call_not_the_whole_wave(monkeyp
             raise OSError(24, "Too many open files")     # EMFILE
         return _sp.CompletedProcess(args=args, returncode=0, stdout='{"ok":1}', stderr="")
 
-    monkeypatch.setattr(cr.subprocess, "run", fake_run)
+    monkeypatch.setattr(gh_transport.subprocess, "run", fake_run)
     c = cr.GhClient()
     c.prefetch_json(["j/1", "j/bad", "j/2"])             # must NOT raise
     assert c.json("j/1") == {"ok": 1}
@@ -1260,7 +1261,7 @@ def test_recorded_from_check_and_set_is_lock_guarded(tmp_path, monkeypatch):
     c._recorded_from = _LockAssertingDict(c)
     c._record("repos/o/r/actions/runs/1/jobs", "json", '{"jobs": []}')
     c._record("repos/o/r/actions/runs/2/jobs", "json", '{"jobs": []}')
-    assert (tmp_path / cr._fixture_name("repos/o/r/actions/runs/1/jobs", "json")).exists()
+    assert (tmp_path / gh_transport._fixture_name("repos/o/r/actions/runs/1/jobs", "json")).exists()
 
 
 # NOTE (merge #215↔#212): two former tests here asserted #215's WARN-based, setdefault-

@@ -14,7 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 _SCRIPTS = _REPO / "skills" / "ci-optimiser" / "ci-speedup" / "scripts"
 sys.path.insert(0, str(_REPO / "maintainers" / "scripts"))
 sys.path.insert(0, str(_SCRIPTS))
-import collect_runs  # noqa: E402
+import speedup_gh_transport as gh_transport  # noqa: E402
 import eval_gh_shim as shim  # noqa: E402
 
 _META = {"default_branch": "trunk", "private": False, "visibility": "public"}
@@ -33,7 +33,7 @@ def gh(tmp_path, monkeypatch):
 
 
 def _write(root: Path, endpoint: str, doc) -> None:
-    (root / collect_runs._fixture_name(endpoint, "json")).write_text(json.dumps(doc))
+    (root / gh_transport._fixture_name(endpoint, "json")).write_text(json.dumps(doc))
 
 
 @pytest.mark.parametrize("argv", [

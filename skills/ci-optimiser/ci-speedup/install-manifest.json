@@ -37,6 +37,7 @@
     "scripts/run.py",
     "scripts/scan.py",
     "scripts/shell_prefix.py",
+    "scripts/speedup_gh_transport.py",
     "scripts/summary.py",
     "scripts/tsconfig.py",
     "scripts/untrusted_wrap.py",
