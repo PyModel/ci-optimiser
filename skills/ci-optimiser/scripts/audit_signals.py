@@ -6,38 +6,6 @@ from inspect_workflows import inspect_workflow
 from plan_shards import number
 
 
-def workflow_document(source):
-    """Parse once and index source ranges by job and semantic step identity."""
-    from gha_yaml import StrictWorkflowLoader, yaml
-
-    def fields(node):
-        if not isinstance(node, yaml.MappingNode):
-            return {}
-        return {key.value: value for key, value in node.value if isinstance(key, yaml.ScalarNode)}
-
-    loader = StrictWorkflowLoader(source)
-    locations = []
-    try:
-        node = loader.get_single_node()
-        document = loader.construct_document(node) if node else None
-        for job, block in fields(fields(node).get("jobs")).items():
-            steps = fields(block).get("steps")
-            if not isinstance(steps, yaml.SequenceNode):
-                continue
-            counts = {}
-            for step in steps.value:
-                props = fields(step)
-                identity = next((props[k].value for k in ("id", "name", "uses") if
-                                 isinstance(props.get(k), yaml.ScalarNode)), "run")
-                counts[identity] = counts.get(identity, 0) + 1
-                locations.append((step.start_mark.line + 1,
-                    step.end_mark.line + int(step.end_mark.column > step.start_mark.column),
-                    job, f"{identity}#{counts[identity]}"))
-        return document, locations
-    finally:
-        loader.dispose()
-
-
 def workflow_signals(path, workflow, required):
     inspected = inspect_workflow(workflow, path)
     for finding in inspected["findings"]:

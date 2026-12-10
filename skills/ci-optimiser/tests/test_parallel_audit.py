@@ -3,6 +3,10 @@ import copy
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import sys
+import json
+import subprocess
+import time
+from unittest.mock import patch
 import tempfile
 import threading
 import unittest
@@ -19,6 +23,85 @@ import run_parallel_audit
 
 
 class AuditTest(unittest.TestCase):
+    def test_advisory_survives_outside_ranked_findings(self):
+        item = dict(pattern="OPT48", advisory=True, measured_evidence={"runs": 120})
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            (scratch / "ci-speedup.json").write_text(json.dumps({"findings": [item]}))
+            with patch.object(run_parallel_audit, "invoke"):
+                report = run_parallel_audit.engine("ci-speedup", scratch, None, scratch, 5)
+        self.assertEqual(audit_findings.merge(report["rows"]), [])
+        self.assertEqual(report["advisories"][0]["advisory"], True)
+        self.assertEqual(report["advisories"][0]["measured_evidence"], {"runs": 120})
+
+    def test_security_coverage_is_preserved_and_marks_gaps(self):
+        note = {"workflow_file": "ci.yml", "reason": "computed workflow ref"}
+        for notes, drops in [([], []), ([note], []), ([], [note])]:
+            payload = {"findings": [], "coverage_notes": notes, "dropped_matches": drops,
+                       "suppressed_findings": [note]}
+            with tempfile.TemporaryDirectory() as directory, patch.object(run_parallel_audit, "invoke"):
+                scratch = Path(directory)
+                (scratch / "ci-secure.json").write_text(json.dumps(payload))
+                report = run_parallel_audit.engine("ci-secure", scratch, "test/repo", scratch, 5)
+            self.assertEqual(report["coverage_notes"], notes)
+            self.assertEqual(report["dropped_matches"], drops)
+            self.assertEqual(bool(report["gaps"]), bool(notes or drops))
+
+    def test_core_without_site_packages_keeps_text_and_empty_inventory(self):
+        script = Path(run_parallel_audit.__file__)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in (None, "Jenkinsfile"):
+                if path:
+                    (root / path).write_text('changeset "src/*"')
+                output = subprocess.run([sys.executable, "-S", str(script), "--root", directory],
+                                        capture_output=True, check=True)
+                report = json.loads(output.stdout)
+                self.assertEqual(report["tasks"]["configuration"]["status"], "ok")
+                if path:
+                    self.assertEqual(report["findings"][0]["pattern_family"], "path-selection")
+
+    def test_yaml_inspection_keeps_duplicate_errors_local(self):
+        paths = [".github/workflows/a.yml", ".gitlab-ci.yml", "azure-pipelines.yml"]
+        sources = {paths[0]: "on: push\njobs: {}\njobs: {}\n", paths[1]: "job:\n  parallel: 4\n"}
+        sources[paths[2]] = "jobs:\n- job: build\n  strategy:\n    matrix:\n      leg: {1: a, '1': b}\n"
+        report = run_parallel_audit.configuration({"found": {"ci": paths}}, sources, Path("."), [])
+        self.assertTrue(any(paths[2] in gap for gap in report["gaps"]))
+        self.assertTrue(any(paths[0] in gap and "DuplicateKey" in gap for gap in report["gaps"]))
+        self.assertEqual(report["rows"][0][0][0], "gitlab_ci")
+
+    def test_provider_telemetry_requires_matching_reviewed_runs(self):
+        script = Path(run_parallel_audit.__file__)
+        run = dict(event="push", run_id=1, attempt=1, platform="linux", version="3",
+                   revision="abc", workflow="ci", configuration="default", result="success")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".gitlab-ci.yml").write_text("test:\n  script: pytest\n")
+            for observations, missing in [([], True), ([run], True), ([dict(run, provider="gitlab_ci")], False)]:
+                evidence = root / "reviewed.json"
+                evidence.write_text(json.dumps({"schema": "ci-audit-input/1", "runs": observations}))
+                output = subprocess.check_output([sys.executable, str(script), "--root", directory,
+                                                  "--evidence", str(evidence)])
+                report = json.loads(output)
+                self.assertEqual(any("gitlab_ci" in gap and "telemetry" in gap for gap in report["gaps"]), missing)
+                self.assertEqual(report["status"], "partial" if missing else "complete")
+
+    def test_timed_out_engine_cannot_write_after_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            driver = root / "driver.py"
+            child = root / "child.py"
+            child.write_text("import time\nfrom pathlib import Path\n"
+                             "Path('started').touch()\ntime.sleep(1.8)\nPath('late').touch()\n")
+            driver.write_text("import subprocess,sys,time\n"
+                              "subprocess.Popen([sys.executable,'child.py'])\ntime.sleep(10)\n")
+            result = run_parallel_audit.execute(
+                {"driver": lambda: run_parallel_audit.invoke(driver, [], root, 1)}, 1)
+            self.assertEqual(result["driver"]["status"], "failed")
+            self.assertTrue((root / "started").exists())
+            time.sleep(1.2)
+            self.assertFalse((root / "late").exists())
+
     def test_independent_tasks_overlap_and_errors_survive(self):
         barrier = threading.Barrier(2)
         def rendezvous():
@@ -44,12 +127,13 @@ class AuditTest(unittest.TestCase):
         self.assertIn("measured", [row["class"] for row in after["evidence"]])
 
     def test_semantic_step_identity_survives_comments_and_unrelated_steps(self):
-        sys.path.append(str(Path(__file__).resolve().parents[1] / "shared"))
         source = "on: push\njobs:\n  test:\n    steps:\n      - id: checkout\n        uses: actions/checkout@v4\n"
         documents = [source, "# comment\n" + source.replace("      - id:", "      - run: date\n      - id:")]
         records = []
         for doc in documents:
-            _, ranges = audit_signals.workflow_document(doc)
+            path = ".github/workflows/ci.yml"
+            config = run_parallel_audit.configuration({"found": {"ci": [path]}}, {path: doc}, Path("."), [])
+            ranges = config["locations"][path]
             line = next(i for i, value in enumerate(doc.splitlines(), 1) if "uses: " in value)
             row = audit_findings.observation("ci-speedup", "OPT28", "ci.yml", {"line": line}, job="test")
             record, = audit_findings.merge([row], {"ci.yml": ranges})
@@ -155,6 +239,13 @@ class AuditTest(unittest.TestCase):
         bad[0]["tests"].pop(ids[0])
         with self.assertRaisesRegex(ValueError, "inventory changed"):
             refresh_shard_weights.propose(policy, bad, old)
+        mixed = copy.deepcopy(legs)
+        for leg in mixed:
+            if leg["run_id"] < 11 and ids[0] in leg["tests"]:
+                leg["tests"][ids[0]] = {"outcome": "skipped", "duration_s": .001}
+        mixed_report = refresh_shard_weights.propose(policy, mixed, old)
+        self.assertEqual(mixed_report["candidate"], refresh_shard_weights.propose(policy, legs, old)["candidate"])
+        self.assertEqual(mixed_report["skipped_observations"]["linux"][ids[0]], 11)
         for leg in legs:
             for case in leg["tests"].values():
                 case["outcome"] = "skipped"

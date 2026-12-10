@@ -34,6 +34,8 @@ def engine_rows(engine, doc):
         return
     occurrences = defaultdict(int)
     for finding in doc["findings"]:
+        if engine == "ci-speedup" and finding.get("advisory"):
+            continue
         pattern = finding["pattern"]
         evidence = {k: finding[k] for k in ("title", "evidence", "measured_signal", "measured_evidence",
                         "derived_note", "evidence_kind", "fix_strategy", "fix_recipe_anchor", "line", "severity")

@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,7 +16,8 @@ from audit_experiments import compare
 from audit_findings import engine_rows, merge
 from audit_research import MANIFEST, research
 from audit_scorecard import capacity, scorecard
-from audit_signals import measured_signals, non_github, workflow_document, workflow_signals, required_paths
+from audit_signals import measured_signals, non_github, required_paths
+from capacity_model import unique_object
 from discover_repo import discover, provider_for, read_text, root_ci_config
 from plan_shards import load_json
 
@@ -37,8 +39,20 @@ def execute(tasks, workers):
 
 def invoke(script, args, scratch, timeout, accepted=(0,)):
     # Keep sibling engine modules isolated. They have colliding module names.
-    result = subprocess.run([sys.executable, str(script), *map(str, args)], cwd=scratch,
-                            capture_output=True, timeout=timeout, check=False)
+    command = [sys.executable, str(script), *map(str, args)]
+    if os.name == "nt":
+        with subprocess.Popen(command, cwd=scratch, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], check=True,
+                               capture_output=True)
+                raise
+            result = subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+    else:
+        supervisor = BUNDLE / "scripts" / "run_budget.py"
+        result = subprocess.run([sys.executable, str(supervisor), "--seconds", str(timeout),
+                                 "--label", script.name, "--", *command], cwd=scratch, capture_output=True)
     if result.returncode not in accepted:
         raise ValueError(f"{script.name} exit {result.returncode}: {result.stderr[-500:].decode(errors='replace')}")
     return result.stdout
@@ -68,20 +82,23 @@ def engine(name, root, repo, scratch, timeout):
         gaps.append("speed history unavailable")
     if name == "ci-secure" and not repo:
         gaps.append("provider-backed security checks unverified")
-    return {"rows": list(engine_rows(name, doc)) if not doc.get("ci_score", {}).get("refusal") else [],
+    details = {}
+    if name == "ci-secure":
+        for field in ("coverage_notes", "dropped_matches"):
+            details[field] = doc.get(field, [])
+            if details[field]:
+                gaps.append(f"{field}: {len(details[field])} security coverage gaps")
+    if name == "ci-speedup":
+        details["advisories"] = [f for f in doc["findings"] if f.get("advisory")]
+    return {**details, "rows": list(engine_rows(name, doc)) if not doc.get("ci_score", {}).get("refusal") else [],
             "gaps": gaps, "data_sources": sources, "commit_sha": doc.get("commit_sha"),
             "score": {k: v for k, v in doc.get("ci_score", {}).items() if k != "checks"},
             "provider_checks": doc.get("gh_checks")}
 
 
-def configuration(inventory, sources, root, required):
-    # PyYAML stays in the engines' existing shared parser.
-    sys.path.append(str(BUNDLE / "shared"))
-    try:
-        from gha_yaml import load_strict, yaml
-    except SystemExit as exc:
-        raise ValueError("PyYAML is required for workflow inspection") from exc
+def configuration(inventory, sources, root, required, timeout=600):
     rows, gaps, triggers, locations = [], [], {}, {}
+    documents = []
     for path in inventory["found"]["ci"]:
         provider = provider_for(path)
         if not root_ci_config(path, provider):
@@ -90,19 +107,41 @@ def configuration(inventory, sources, root, required):
         if source is None:
             gaps.append(f"{path}: unreadable")
             continue
+        if provider == "jenkins":
+            rows.extend(non_github(provider, path, None, source))
+        elif provider in {"github_actions", "gitlab_ci", "circleci", "buildkite", "azure_pipelines"}:
+            documents.append((path, provider, source))
+        else:
+            gaps.append(f"{path}: inventory only")
+    if documents:
+        helper = BUNDLE / "shared" / "inspect_audit_yaml.py"
         try:
-            if provider == "github_actions":
-                workflow, locations[path] = workflow_document(source)
-                rows.extend(workflow_signals(path, workflow, required))
-                triggers[path] = {"on": workflow.get("on"), "jobs": {k: {"name": v.get("name", k)}
-                    for k, v in workflow.get("jobs", {}).items() if isinstance(v, dict)}}
-            elif provider in {"gitlab_ci", "circleci", "buildkite", "azure_pipelines", "jenkins"}:
-                config = None if provider == "jenkins" else load_strict(source)
-                rows.extend(non_github(provider, path, config, source))
-            else:
-                gaps.append(f"{path}: inventory only")
-        except (yaml.YAMLError, ValueError, AttributeError, TypeError, RecursionError) as exc:
-            gaps.append(f"{path}: {type(exc).__name__}")
+            response = subprocess.run([sys.executable, str(helper)], cwd=helper.parent,
+                input=json.dumps({"documents": documents, "required": required}).encode(),
+                capture_output=True, check=True, timeout=timeout)
+            reports = response.stdout.splitlines()
+            if len(reports) != len(documents):
+                raise ValueError("incomplete YAML inspection")
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            reason = type(exc).__name__
+            if isinstance(exc, subprocess.CalledProcessError) and b"PyYAML is required" in (exc.stderr or b""):
+                reason = "engine requires PyYAML"
+            gaps.extend(f"{path}: YAML inspection unavailable ({reason})"
+                        for path, _, _ in documents)
+        else:
+            for (path, _, _), line in zip(documents, reports):
+                try:
+                    report = json.loads(line, object_pairs_hook=unique_object)
+                except ValueError:
+                    gaps.append(f"{path}: invalid or duplicate JSON evidence keys")
+                    continue
+                if "error" in report:
+                    gaps.append(f"{path}: {report['error']}")
+                    continue
+                rows.extend((tuple(key), data) for key, data in report["rows"])
+                if report["trigger"] is not None:
+                    triggers[path] = report["trigger"]
+                    locations[path] = report["locations"]
     return {"rows": rows, "gaps": gaps, "triggers": triggers, "locations": locations}
 
 
@@ -200,9 +239,13 @@ def main(argv=None):
                 tasks[name] = lambda name=name: engine(name, root, args.repo, scratch, args.timeout)
             if args.repo:
                 tasks["history"] = lambda: history(args.repo, args.limit, scratch, args.timeout)
-        tasks["configuration"] = lambda: configuration(inventory, sources, root, evidence.get("required_checks", []))
+        tasks["configuration"] = lambda: configuration(inventory, sources, root, evidence.get("required_checks", []), args.timeout)
         results = execute(tasks, args.workers)
-    gaps = []
+    reviewed_providers = {run.get("provider", "github_actions") for run in runs}
+    gaps = [entry["provider"] + ": run telemetry unavailable"
+            for entry in inventory["validation_topology"]["providers"]
+            if entry["root_configs"] and entry["provider"] != "github_actions"
+            and entry["provider"] not in reviewed_providers]
     live = results.get("history", {}).get("value", {})
     triggers = results.get("configuration", {}).get("value", {}).pop("triggers", {})
     locations = results.get("configuration", {}).get("value", {}).pop("locations", {})

@@ -50,7 +50,8 @@ def propose(policy, artifacts, committed):
         groups[key, variant][index] = data
     if len(trusted) < 20:
         return {"status": "hold", "reason": "fewer than 20 trusted independent runs"}
-    samples, observed, measured = defaultdict(lambda: defaultdict(list)), defaultdict(list), defaultdict(set)
+    samples, observed = defaultdict(lambda: defaultdict(list)), defaultdict(list)
+    skipped = defaultdict(lambda: defaultdict(int))
     for run in sorted(trusted):
         for variant, ids in variants.items():
             legs = groups[run, variant]
@@ -63,10 +64,11 @@ def propose(policy, artifacts, committed):
                         raise ValueError("duplicate test or invalid duration")
                     seen.add(test)
                     if record["outcome"] == "passed":
-                        measured[variant].add(test)
-                    elif record["outcome"] != "skipped":
+                        samples[variant][test].append(record["duration_s"])
+                    elif record["outcome"] == "skipped":
+                        skipped[variant][test] += 1
+                    else:
                         raise ValueError("unexpected outcome in successful sample")
-                    samples[variant][test].append(record["duration_s"])
             if seen != set(ids):
                 raise ValueError("test inventory changed")
             times = [leg.get("test_wall_s") for leg in legs.values()]
@@ -74,10 +76,15 @@ def propose(policy, artifacts, committed):
                 observed[variant].append(max(times))
     combined = defaultdict(list)
     timings = {}
-    for variant, cases in samples.items():
+    for variant in variants:
+        cases = samples[variant]
         relevant = changed.intersection(variants[variant])
-        if relevant and len(relevant & measured[variant]) / len(relevant) < .9:
-            return {"status": "hold", "reason": "changed-test timing coverage below 90%", "variant": variant}
+        if relevant and len(relevant.intersection(cases)) / len(relevant) < .9:
+            return {"status": "hold", "reason": "changed-test timing coverage below 90%", "variant": variant,
+                    "skipped_observations": skipped}
+        if set(cases) != set(variants[variant]):
+            return {"status": "hold", "reason": "inventory includes tests with no passed timings",
+                    "variant": variant, "skipped_observations": skipped}
         timings[variant] = {test: statistics.median(values) for test, values in cases.items()}
         for test, duration in timings[variant].items():
             combined[test].append(duration)
@@ -96,7 +103,7 @@ def propose(policy, artifacts, committed):
                                "predicted_gain": gain, "observed_slowest_wall_s": observed[variant]}
     accepted = all(row["predicted_gain"] >= .05 for row in comparison.values())
     return {"status": "propose" if accepted else "hold", "comparison": comparison,
-            "trusted_runs": len(trusted), "candidate": candidate if accepted else None}
+            "trusted_runs": len(trusted), "skipped_observations": skipped, "candidate": candidate if accepted else None}
 
 
 def main():
