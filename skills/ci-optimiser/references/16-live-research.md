@@ -5,6 +5,8 @@ Run this after discovery and while baseline collection is in progress. The
 are starting points, not evidence that a version, price or feature is current.
 Use the session date. Do not research unrelated languages, packages or vendors.
 
+Use the parallel audit's [typed freshness manifest](research-freshness.json). Reuse a category only with its dated primary URL inside its own validity window. Refresh expired evidence through the host's approved research tools. A missing helper or unavailable source leaves that category unverified. Use `--refresh` after provider changes.
+
 ## Collect the target's actual constraints
 
 - Derive current versions from lockfiles, runtime pins, runner images/apps,

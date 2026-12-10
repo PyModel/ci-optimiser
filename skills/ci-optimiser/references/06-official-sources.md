@@ -276,3 +276,8 @@ Local fixture review covers JUnit identities, cache log redaction and shared-quo
 handling. The target runner's reporter dialect, pinned cache action's output
 semantics, and actual cancellation behavior still require target evidence. The
 existing dated provider entries remain the source for platform capabilities.
+
+## GitHub Actions concurrency and capacity (2026-12-10)
+
+- Standard runner concurrency and repository cache limits. https://docs.github.com/en/actions/reference/limits
+- Pending concurrency defaults, bounded queue and cancellation constraints. https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency

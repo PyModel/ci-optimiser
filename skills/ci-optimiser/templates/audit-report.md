@@ -207,3 +207,7 @@ separately from a modeled upper bound. Include affected pushes / total and days
 observed. If the ranking depends on an unmeasured ceiling, state which comparison
 would decide it. Label each outside claim as a provider fact, reported case,
 calculation or policy choice, with date and scope.
+
+## Parallel audit scorecard
+
+Attach the private report locally. Summarize cohort n, critical-path p50/p95, queue p95, setup p50, runner-seconds, peak slots and slot-seconds, shard imbalance, p95/p50, superseded compute, cache hits, duplicate/advisory check counts and same-SHA reversals. Record the attention cost and evidence class separately from compute impact. Show unknown fields and the measurement needed to resolve them.

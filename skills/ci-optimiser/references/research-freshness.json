@@ -1,0 +1,55 @@
+{
+  "github.actions.concurrency_semantics": {
+    "max_age_hours": 168,
+    "sources": {
+      "docs.github.com": [
+        "/(?:en/)?actions/[^?#]*concurr[^?#]*",
+        "/(?:en/)?actions/reference/workflows-and-actions/workflow-syntax"
+      ]
+    }
+  },
+  "github.actions.runner_limits": {
+    "max_age_hours": 24,
+    "sources": {
+      "docs.github.com": [
+        "/(?:en/)?actions/reference/limits/?",
+        "/(?:en/)?actions/[^?#]*runner[^?#]*"
+      ]
+    }
+  },
+  "github.actions.pricing": {
+    "max_age_hours": 24,
+    "sources": {
+      "docs.github.com": [
+        "/(?:en/)?billing/.*",
+        "/(?:en/)?actions/[^?#]*billing[^?#]*"
+      ],
+      "github.com": [
+        "/pricing/?"
+      ]
+    }
+  },
+  "github.actions.releases": {
+    "max_age_hours": 24,
+    "sources": {
+      "github.com": [
+        "/actions/[\\w.-]+/releases(?:/.*)?"
+      ]
+    }
+  },
+  "pytest_xdist.stable_version": {
+    "max_age_hours": 168,
+    "sources": {
+      "pypi.org": [
+        "/project/pytest-xdist(?:/[^/]*)?/?",
+        "/pypi/pytest-xdist/json"
+      ],
+      "github.com": [
+        "/pytest-dev/pytest-xdist/releases(?:/.*)?"
+      ],
+      "pytest-xdist.readthedocs.io": [
+        "/en/stable/.*"
+      ]
+    }
+  }
+}

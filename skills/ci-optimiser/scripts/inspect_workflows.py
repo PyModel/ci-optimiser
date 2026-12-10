@@ -268,8 +268,20 @@ class Inspector:
                 self.finding("error", "queue_max_cancellation", location, "queue: max and cancel-in-progress: true are incompatible.")
         if UNKNOWN in (queue, cancel):
             self.finding("unknown", "concurrency_unresolved", location, "Queue/cancellation expressions were not evaluated; compatibility is unknown.")
+        events = self.workflow.get("on", [])
+        events = [events] if isinstance(events, str) else events
+        repeated = isinstance(events, (list, dict)) and any(
+            event in events for event in ("merge_group", "push", "schedule", "workflow_dispatch"))
+        # Recognize stable workflow/event components. Leave arbitrary expressions unresolved.
+        group = re.sub(r"\$\{\{\s*github\.(?:workflow|event_name)\s*\}\}", "", value["group"])
+        if isinstance(events, (list, dict)) and any(event in events for event in ("push", "schedule")):
+            group = re.sub(r"\$\{\{\s*github\.ref\s*\}\}", "", group)
+        if queue == "single" and repeated and not expression(group):
+            self.finding("warning", "pending_candidate_replacement", location,
+                         "Repeated non-PR runs can share this group. Confirm whether every candidate must survive; "
+                         "if so use unique groups, or queue: max without cancellation for a serialized lane.")
         self.concurrency.append({"location": location, "group": UNKNOWN if expression(value["group"]) else value["group"],
-                                 "queue": queue, "cancel_in_progress": cancel})
+                                 "queue": queue, "pending_limit": {"single": 1, "max": 100}.get(queue, UNKNOWN), "cancel_in_progress": cancel})
 
     def reference(self, value: object, location: str, reusable: bool = False) -> dict:
         item = {"location": location, "scope": "reusable_workflow" if reusable else "action_step",

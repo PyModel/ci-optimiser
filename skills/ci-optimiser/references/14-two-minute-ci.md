@@ -79,8 +79,7 @@ concurrency:
 ```
 
 For external CI, [verify the native queue event, exact candidate and expected check publisher](01-discovery-matrix.md#merge-admission-evidence).
-Use unique queue/main concurrency groups. A shared group can discard a pending
-candidate even with `cancel-in-progress: false`. Cancel only superseded PR work;
+Use unique queue/main concurrency groups for independent candidates. A shared group with the default `queue: single` can discard a pending candidate even with `cancel-in-progress: false`. For serialized lanes, `queue: max` keeps up to 100 pending runs; overflow is cancelled. Never combine it with `cancel-in-progress: true`. Cancel only superseded PR work;
 release runners, processes and databases when cancelled.
 
 Verify the provider rule requires the merge queue and full aggregate, and requires

@@ -345,7 +345,10 @@ def marker_value(key: str, match: re.Match) -> str:
 
 
 def workflow_meta(path: Path, root: Path | None = None) -> dict:
-    text = read_text(path, root)
+    return workflow_markers(read_text(path, root))
+
+
+def workflow_markers(text: str | None) -> dict:
     if text is None:
         return {"error": "unreadable, too large, or safe no-follow access unavailable"}
     hits: dict[str, list] = {}
@@ -525,7 +528,7 @@ def validation_topology(found: dict, packages: dict, workflows: dict, providers:
     }
 
 
-def discover(root: Path) -> dict:
+def discover(root: Path, *, workflow_sources: dict | None = None) -> dict:
     root = Path(os.path.abspath(root))
     issues: list[dict] = []
     files, truncated = walk(root, issues)
@@ -544,10 +547,13 @@ def discover(root: Path) -> dict:
         rel: package_meta(root / rel, root)
         for rel in found["manifests"] if rel.rsplit("/", 1)[-1] == "package.json"
     }
-    workflows = {
-        rel: workflow_meta(root / rel, root) for rel in providers.get("github_actions", [])
-        if root_ci_config(rel, "github_actions")
-    }
+    workflows = {}
+    for rel in providers.get("github_actions", []):
+        if root_ci_config(rel, "github_actions"):
+            source = read_text(root / rel, root)
+            workflows[rel] = workflow_markers(source)
+            if workflow_sources is not None:
+                workflow_sources[rel] = source
     detected_languages = language_evidence(files)
     languages = sorted(detected_languages)
     js = "javascript/typescript" in languages
