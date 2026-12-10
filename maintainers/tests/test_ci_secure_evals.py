@@ -335,7 +335,7 @@ def test_the_top_level_alternation_detector_itself():
 
 @pytest.mark.parametrize("entry", _ENTRIES, ids=lambda e: e["name"])
 def test_no_tool_used_pattern_escapes_its_tool_anchor(entry):
-    """`^Bash .*run\.py|scan\.py` passes the anchor check above, but its
+    r"""`^Bash .*run\.py|scan\.py` passes the anchor check above, but its
     second branch matches `scan.py` in ANY tool's input (a Read, a Grep), so
     the count loosens silently. An alternation must sit inside a group."""
     loose = [c["name"] for c in entry["checks"]

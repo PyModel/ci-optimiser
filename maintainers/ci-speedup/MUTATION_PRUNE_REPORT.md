@@ -6,6 +6,10 @@ disposable worktree, changes one engine behavior there, runs the complete test
 suite, and records the failing test nodes from JUnit output. An interrupted
 run cannot alter the source tree that launched the audit.
 
+The baseline and each mutant run the full suite. A one-test fixture runs in
+the pytest process so idle xdist workers cannot delay its interruption probe.
+Larger suites use up to four workers, capped by the collected test count.
+
 The machine-readable evidence is in `mutation-prune-report.json`. Reproduce it
 from the repository root with:
 

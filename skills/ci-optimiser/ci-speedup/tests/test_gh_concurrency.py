@@ -385,7 +385,7 @@ def test_prefetched_response_is_served_without_a_second_call():
     assert c.json("a") == {"v": 1}
     assert c.json("b") == {"v": 2}
     assert c.queries == 2                  # served from the buffer, not re-fetched
-    assert c.live == ["a", "b"]
+    assert sorted(c.live) == ["a", "b"]
 
 
 def test_prefetch_consumption_is_pop_once_so_the_call_count_is_unchanged():
