@@ -1,6 +1,6 @@
 {
   "schema": "ci-feature-matrix/1",
-  "reviewed_on": "2026-11-26",
+  "reviewed_on": "2026-12-10",
   "review_timezone": "America/New_York",
   "source_register": "references/06-official-sources.md",
   "purpose": "Dated local capability inventory and all 36 research recommendations. Per-feature dates preserve earlier source reviews; an inventory refresh does not reverify every external version.",
@@ -61,7 +61,8 @@
       "tests/test_timings_audit.py",
       "tests/test_verify_gh_attestation.py",
       "tests/test_benchmark_preparation.py",
-      "tests/test_investigation.py"
+      "tests/test_investigation.py",
+      "tests/test_parallel_audit.py"
     ]
   },
   "features": [
@@ -1995,6 +1996,50 @@
       "source_urls": [
         "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
       ]
+    },
+    {
+      "id": "parallel_audit",
+      "domain": "repository",
+      "title": "Concurrent evidence, quota and topology audit",
+      "status": "implemented",
+      "reviewed_on": "2026-12-10",
+      "version_scope": {
+        "reviewed": [
+          "ci-parallel-audit/1",
+          "ci-audit-input/1",
+          "ci-shard-refresh/1"
+        ],
+        "target": "Python 3.10+ and engine PyYAML"
+      },
+      "support_constraints": [
+        "Hosted experiments and admissions require independent provider evidence; absent data is unknown."
+      ],
+      "verification": {
+        "kind": "python_fixtures",
+        "runtime_execution": "local_passed",
+        "downstream_runtime_compatibility": "unverified"
+      },
+      "implementation_paths": [
+        "scripts/audit_experiments.py",
+        "scripts/audit_findings.py",
+        "scripts/audit_research.py",
+        "scripts/audit_scorecard.py",
+        "scripts/audit_signals.py",
+        "scripts/import_shard_trial.py",
+        "scripts/refresh_shard_weights.py",
+        "scripts/run_parallel_audit.py",
+        "scripts/shard_assignment.py"
+      ],
+      "documentation_paths": [
+        "references/21-parallel-audit.md"
+      ],
+      "test_paths": [
+        "tests/test_parallel_audit.py"
+      ],
+      "source_urls": [
+        "https://docs.github.com/en/actions/reference/limits",
+        "https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency"
+      ]
     }
   ],
   "recommendation_coverage": [
@@ -3135,7 +3180,7 @@
   ],
   "helper_inventory": {
     "schema": "ci-helper-inventory/1",
-    "reviewed_on": "2026-11-26",
+    "reviewed_on": "2026-12-10",
     "documentation": "references/helper-registry.md",
     "helpers": [
       {
@@ -3369,6 +3414,104 @@
         "feature_ids": [
           "cache_log_labels"
         ]
+      },
+      {
+        "path": "scripts/audit_experiments.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/run_parallel_audit.py"
+        ],
+        "reason": "Compare measured topologies within one explicitly selected workflow cohort."
+      },
+      {
+        "path": "scripts/audit_findings.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/run_parallel_audit.py",
+          "scripts/audit_signals.py"
+        ],
+        "reason": "Normalize engine evidence without treating a configuration lead as measured savings."
+      },
+      {
+        "path": "scripts/audit_research.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/run_parallel_audit.py"
+        ],
+        "reason": "Reuse dated primary-source facts per category. The host performs authorized lookups."
+      },
+      {
+        "path": "scripts/audit_scorecard.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/run_parallel_audit.py",
+          "scripts/audit_experiments.py"
+        ],
+        "reason": "Score comparable run attempts and budget jobs across all matrix axes."
+      },
+      {
+        "path": "scripts/audit_signals.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/run_parallel_audit.py"
+        ],
+        "reason": "Structural signals from the shared inventory and reviewed run observations."
+      },
+      {
+        "path": "scripts/import_shard_trial.py",
+        "visibility": "public",
+        "interface": "cli",
+        "feature_ids": [
+          "parallel_audit"
+        ]
+      },
+      {
+        "path": "scripts/refresh_shard_weights.py",
+        "visibility": "public",
+        "interface": "cli",
+        "feature_ids": [
+          "parallel_audit"
+        ]
+      },
+      {
+        "path": "scripts/run_parallel_audit.py",
+        "visibility": "public",
+        "interface": "cli",
+        "feature_ids": [
+          "parallel_audit"
+        ]
+      },
+      {
+        "path": "scripts/shard_assignment.py",
+        "visibility": "internal",
+        "interface": "library",
+        "feature_ids": [
+          "parallel_audit"
+        ],
+        "consumed_by": [
+          "scripts/refresh_shard_weights.py"
+        ],
+        "reason": "File and case LPT assignment shared by pytest and timing-weight evaluation."
       }
     ]
   }

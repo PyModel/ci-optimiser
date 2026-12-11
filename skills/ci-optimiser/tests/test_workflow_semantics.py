@@ -253,6 +253,18 @@ class ConcurrencyAndInputTest(unittest.TestCase):
         self.assertIn("concurrency_unresolved", codes(result))
         self.assertEqual(result["concurrency"][0]["cancel_in_progress"], "unknown")
 
+    def test_serial_lane_retains_all_pending_candidates(self):
+        for queue, lost, limit in [(None, True, 1), ("single", True, 1), ("max", False, 100)]:
+            concurrency = {"group": "production"}
+            if queue:
+                concurrency["queue"] = queue
+            result = inspect(workflow(on="merge_group", concurrency=concurrency))
+            self.assertEqual("pending_candidate_replacement" in codes(result), lost)
+            self.assertEqual(result["concurrency"][0]["pending_limit"], limit)
+        self.assertNotIn("pending_candidate_replacement", codes(inspect(workflow(concurrency={"group": "pr"}))))
+        scoped = {"group": "ci-${{ github.run_id }}"}
+        self.assertNotIn("pending_candidate_replacement", codes(inspect(workflow(on="push", concurrency=scoped))))
+
     def test_job_concurrency_is_checked_separately(self):
         value = workflow({"run": "test"})
         value["jobs"]["test"]["concurrency"] = {"group": "main", "queue": "max", "cancel-in-progress": True}

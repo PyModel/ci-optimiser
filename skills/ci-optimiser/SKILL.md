@@ -27,7 +27,7 @@ Three rules outrank speed:
 
 Start in `OBSERVE` unless the user requests action. Keep verification as the focus; inspect CD only where it shares capacity, affects required feedback or constrains a change. Preserve release/deploy behavior unless separately in scope.
 
-Load [release automation](references/17-release-automation.md) when asked about releases or when versioned release evidence is relevant to the audit. Recommend whether to keep, adopt or fix automation; do not redesign unrelated release lanes.
+Load [release automation](references/17-release-automation.md) for release requests or version-bound evidence. Preserve unrelated release lanes.
 
 | Mode | Work |
 |---|---|
@@ -51,13 +51,15 @@ Reuse applicable authorization; request separate approval for remote dispatches,
 | "guard against new workflow slowdowns" | [ci-speedup guard](ci-speedup/scripts/guard.py) | `IMPLEMENT` |
 | "check a stale registry audit", maintainer tooling | [Maintainer routes](references/20-maintainer-routes.md) | `OBSERVE` |
 
-Engines need Python 3.10+ and PyYAML; core helpers are stdlib-only. Engine provider access is read-only. Findings feed the ranking below. Commits, pushes and workflow edits require authorization.
+Engines use Python 3.10+, PyYAML and read-only provider access. Core helpers use the standard library.
 
 ## Audit before editing
 
-1. **Discover.** Run `scripts/discover_repo.py --root REPO` against the target checkout. Use the [discovery matrix](references/01-discovery-matrix.md) to inspect actual workflow commands, includes, runtimes/pins, test tools and monorepo boundaries. Correlate configs with repo metadata, available read-only tooling and settings or recent runs. List **every** provider as observed active, configured but unconfirmed, or unknown; a Git remote or installed CLI alone does not prove activity.
-2. **Baseline.** Follow the [field guide](references/12-field-guide.md) for the detected provider(s). Sample up to **150 recent runs** by default, configurable; paginate jobs and attempts and retain failures, cancellations and incomplete work. GitHub Actions has a bundled history analyzer; GitLab also has a narrower snapshot helper. Use other providers' read-only evidence when available, static inspection otherwise. Record cohort, time window and access gaps.
-3. **Measure.** Separate the required PR path, per-job waiting/setup/execution, aggregate runner use, retries/flakiness and cost. Report p50/p95 and n where supported, never turn missing timings into zero, and name any run-created proxy. Keep PR, main, scheduled and rerun cohorts distinct. See [measurement rules](references/04-measurement-benchmarking.md). On GitHub Actions also run ci-speedup, ci-score and ci-secure ([routes](#route-the-request)) and merge their findings into one ranking.
+Run `python3 scripts/run_parallel_audit.py --root REPO` (authorized GitHub history: `--repo OWNER/REPO`). Keep the JSON private. Discovery feeds concurrent analyzers and research. [Inputs, deduplication and experiments](references/21-parallel-audit.md).
+
+1. **Discover.** For inventory alone run `scripts/discover_repo.py --root REPO`. Use the [discovery matrix](references/01-discovery-matrix.md) to inspect actual workflow commands, includes, runtimes/pins, test tools and monorepo boundaries. Correlate configs with repo metadata, available read-only tooling and settings or recent runs. List **every** provider as observed active, configured but unconfirmed, or unknown; a Git remote or installed CLI alone does not prove activity.
+2. **Baseline.** Follow the [field guide](references/12-field-guide.md) for the detected provider(s). Sample up to **150 recent runs** by default, configurable; paginate jobs and attempts and retain failures, cancellations and incomplete work. Use bundled GitHub/GitLab collectors or provider evidence. Record cohort, window and access gaps.
+3. **Measure.** Separate the required PR path, per-job waiting/setup/execution, aggregate runner use, retries/flakiness and cost. Report p50/p95 and n where supported, never turn missing timings into zero, and name any run-created proxy. Keep PR, main, scheduled and rerun cohorts distinct. See [measurement rules](references/04-measurement-benchmarking.md). Inspect combined ci-speedup, ci-score and ci-secure findings.
 4. **Research.** During every audit, follow the [live research procedure](references/16-live-research.md) for the evidenced stack and bottlenecks. Confirm stable compatible versions, optimization options and applicable rates from public primary sources. Record URL, date and limitations; use only public identifiers in queries. If lookup is unavailable, finish the local audit and mark current claims unverified.
 5. **Recommend.** Rank the largest evidenced required-path bottleneck first. Prefer gains without extra cost; show latency, runner-minutes, cost, confidence, effort and risk separately. Include keeping the current config and no-change findings. Give each worthwhile proposal a validation step and rollback; report static leads as hypotheses, not measured wins.
 
@@ -78,7 +80,7 @@ Use [four validation categories](references/08-validation-architecture.md) to ma
 | `integration` | Full suite on each combined queue candidate **before main admission**, regardless of PR selection. |
 | `release` | Exact validated source and artifact with product-specific compatibility, provenance and rollout evidence; deployment authorization remains separate. |
 
-Keep `ci` or the existing required identity stable. Verify the SCM rule requires the queue and the full aggregate. For GitHub Actions, add `merge_group: {types: [checks_requested]}`; for external CI, [verify the native queue event, exact candidate and expected check publisher](references/01-discovery-matrix.md#merge-admission-evidence). Workflow YAML alone does not enforce main admission. Use PR-specific concurrency; give queue/main runs unique groups so a later pending run cannot replace an earlier candidate.
+Keep `ci` or the existing required identity stable. Verify the SCM rule requires the queue and the full aggregate. For GitHub Actions, add `merge_group: {types: [checks_requested]}`; for external CI, [verify the native queue event, exact candidate and expected check publisher](references/01-discovery-matrix.md#merge-admission-evidence). Workflow YAML alone does not enforce main admission. Use PR-specific concurrency; give queue/main runs unique groups for independent admission. For intentionally serialized work, `queue: max` retains up to 100 pending runs and rules out active cancellation. The default `queue: single` replaces an older pending run.
 
 ## Experiment and ship
 
