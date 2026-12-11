@@ -248,7 +248,7 @@ def test_a_listing_of_file_names_reads_nothing(name, inp, out):
     "perl -ne 'print if 1..9' {root}/references/gap-fill.md",
     "python3 -c \"print(open('{root}/references/gap-fill.md').read())\"",
     "ls {root}/references/gap-fill.md | xargs cat",
-    "find {root}/references -name gap-fill.md -exec cat {{}} \;",
+    r"find {root}/references -name gap-fill.md -exec cat {{}} \;",
 ])
 def test_variables_and_other_readers_reach_the_mount(command):
     evs = [_call(1, "Bash", {"command": command.format(root=_ROOT)}), _result(1, "g" * 50)]

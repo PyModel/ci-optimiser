@@ -15,15 +15,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-secure-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-secure-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   scan:
-    name: ci-secure scan
+    name: ci-secure (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -43,23 +43,3 @@ jobs:
           CI_SECURE_GH_IMPOSTOR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'off' || 'on' }}
           GH_TOKEN: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
           CI_SECURE_GH_STRICT: ${{ github.event_name == 'schedule' && '1' || '0' }}
-
-  verdict:
-    name: ci-secure (advisory)
-    needs: [scan]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require the advisory scan to have completed
-        env:
-          SCAN: ${{ needs.scan.result }}
-        run: |
-          set -euo pipefail
-          echo "scan: ${SCAN}"
-          if [ "${SCAN}" = "success" ]; then
-            echo "ci-secure advisory scan completed; review the findings."
-            exit 0
-          fi
-          echo "::error::ci-secure advisory scan did not complete (scan=${SCAN})"
-          exit 1

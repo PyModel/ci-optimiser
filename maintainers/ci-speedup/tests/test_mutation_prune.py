@@ -19,6 +19,13 @@ def _module() -> dict:
     return runpy.run_path(str(SCRIPT), run_name="mutation_prune_test_module")
 
 
+def test_full_suite_worker_count_tracks_collected_inventory() -> None:
+    command = _module()["_suite_command"]
+    for count, workers in [(0, 0), (1, 0), (2, 2), (3, 3), (11_067, 4)]:
+        assert command(count) == [
+            sys.executable, "-m", "pytest", "-q", "-n", str(workers), "--dist", "worksteal"]
+
+
 def _commit_repo(root: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "add", "."], cwd=root, check=True)

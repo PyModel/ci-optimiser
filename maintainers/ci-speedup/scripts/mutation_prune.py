@@ -102,6 +102,11 @@ def _junit_failures(path: Path, nodeids: list[str]) -> list[str]:
     return sorted(failures)
 
 
+def _suite_command(test_count: int) -> list[str]:
+    workers = min(4, test_count) if test_count > 1 else 0
+    return [sys.executable, "-m", "pytest", "-q", "-n", str(workers), "--dist", "worksteal"]
+
+
 def _run_mutant(root: Path, mutant: Mutant, nodeids: list[str]) -> dict[str, object]:
     original = (root / mutant.path).read_text(encoding="utf-8")
     if original.count(mutant.old) != 1:
@@ -123,8 +128,7 @@ def _run_mutant(root: Path, mutant: Mutant, nodeids: list[str]) -> dict[str, obj
         try:
             result = _run(
                 run_root,
-                [sys.executable, "-m", "pytest", "-q", "-n", "4", "--dist",
-                 "worksteal", f"--junitxml={junit}"],
+                [*_suite_command(len(nodeids)), f"--junitxml={junit}"],
                 env=env,
             )
         finally:
@@ -244,10 +248,7 @@ def build_report(root: Path, *, starting_count: int, local_seconds: float,
     nodeids = _collected_tests(root)
     print(f"baseline: {len(nodeids)} collected tests", flush=True)
     baseline_started = time.monotonic()
-    baseline = _run(
-        root,
-        [sys.executable, "-m", "pytest", "-q", "-n", "4", "--dist", "worksteal"],
-    )
+    baseline = _run(root, _suite_command(len(nodeids)))
     baseline_seconds = time.monotonic() - baseline_started
     if baseline.returncode:
         raise RuntimeError(f"baseline suite failed:\n{baseline.stdout[-2000:]}")

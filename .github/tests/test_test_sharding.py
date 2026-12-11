@@ -1,7 +1,7 @@
-"""CI splits the suite into parts (`--shard K/N`, root conftest.py). Splitting may
-only change WHERE a test runs, never WHETHER it runs: every test must land in
-exactly one part, whatever the weights say, and every worker must compute the
-same split. A part imports only the files it runs."""
+"""CI splits the suite into parts (`--shard K/N`, root conftest.py, planned by
+skills/ci-optimiser/scripts/shard_assignment.py). Splitting may only change WHERE
+a test runs, never WHETHER it runs: every test must land in exactly one part,
+whatever the weights say, and every worker must compute the same split. A part imports only the files it runs."""
 import importlib.util
 import json
 from collections import Counter, defaultdict
@@ -14,6 +14,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("_root_conftest", _ROOT / "conftest.py")
 _conftest = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_conftest)
+import shard_assignment  # noqa: E402  (on sys.path once the root conftest has loaded)
 
 _FILES = [f"tests/test_{i:03d}.py" for i in range(50)]
 _WEIGHTS = {f: float((i * 7) % 13 + 1) for i, f in enumerate(_FILES[:40])}  # 10 unknown
@@ -21,7 +22,7 @@ _WEIGHTS = {f: float((i * 7) % 13 + 1) for i, f in enumerate(_FILES[:40])}  # 10
 
 @pytest.mark.parametrize("n", [1, 2, 3, 5])
 def test_every_file_lands_in_exactly_one_part(n):
-    assignment = _conftest.assign_shards(_FILES, _WEIGHTS, n)
+    assignment = shard_assignment.assign_shards(_FILES, _WEIGHTS, n)
     assert set(assignment) == set(_FILES)
     assert set(assignment.values()) <= set(range(1, n + 1))
     parts = [{f for f, k in assignment.items() if k == part} for part in range(1, n + 1)]
@@ -31,8 +32,8 @@ def test_every_file_lands_in_exactly_one_part(n):
 
 def test_split_does_not_depend_on_arrival_order():
     """xdist workers each collect the suite; they must all keep the same part."""
-    forward = _conftest.assign_shards(_FILES, _WEIGHTS, 2)
-    backward = _conftest.assign_shards(list(reversed(_FILES)), _WEIGHTS, 2)
+    forward = shard_assignment.assign_shards(_FILES, _WEIGHTS, 2)
+    backward = shard_assignment.assign_shards(list(reversed(_FILES)), _WEIGHTS, 2)
     assert forward == backward
 
 
@@ -43,7 +44,7 @@ def _part(plan, nodeid):
 def test_a_heavy_file_is_split_and_every_test_still_runs_once():
     nodeids = [f"heavy.py::t{i}" for i in range(40)] + ["light.py::a", "light.py::b"]
     weights = {"heavy.py": 90.0, "light.py": 10.0}
-    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 3)
+    plan = shard_assignment.plan_shards(["heavy.py", "light.py"], weights, 3)
     assert plan.unit_of("light.py::a") == plan.unit_of("light.py::b") == "light.py"
     assert len({plan.unit_of(n) for n in nodeids if n.startswith("heavy")}) > 1
     assert len({_part(plan, n) for n in nodeids if n.startswith("heavy")}) > 1
@@ -54,27 +55,27 @@ def test_a_heavy_file_is_split_and_every_test_still_runs_once():
 def test_measured_slow_cases_in_one_file_land_on_different_parts():
     weights = {"heavy.py": 120.0, "light.py": 15.0,
                "heavy.py::t0": 50.0, "heavy.py::t2": 40.0}
-    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 3)
+    plan = shard_assignment.plan_shards(["heavy.py", "light.py"], weights, 3)
     assert plan.unit_of("heavy.py::t0") == "heavy.py::t0"
     assert _part(plan, "heavy.py::t0") != _part(plan, "heavy.py::t2")
     assert sum(plan.load) == pytest.approx(135.0)
     assert plan.unit_of("heavy.py::t1").startswith("heavy.py::#")
-    assert _conftest.plan_shards(["light.py", "heavy.py"], weights, 3) == plan
+    assert shard_assignment.plan_shards(["light.py", "heavy.py"], weights, 3) == plan
 
 
 def test_an_unmeasured_heavy_file_splits_into_chunks_no_heavier_than_half_a_share():
     weights = {"heavy.py": 70.0, "light.py": 10.0}
-    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 4)
+    plan = shard_assignment.plan_shards(["heavy.py", "light.py"], weights, 4)
     assert plan.split["heavy.py"] == (frozenset(), 7)  # half share = 80 / 4 / 2
     assert plan.parts_of_file("heavy.py") == {1, 2, 3, 4}
     assert sum(plan.load) == pytest.approx(80.0)
 
 
 def test_files_missing_from_the_weights_still_run():
-    assignment = _conftest.assign_shards(["tests/test_new.py"], {}, 2)
+    assignment = shard_assignment.assign_shards(["tests/test_new.py"], {}, 2)
     assert assignment == {"tests/test_new.py": 1}
     old = {f"tests/test_old{i}.py": 1.0 for i in range(4)}
-    plan = _conftest.plan_shards(old, old, 2)
+    plan = shard_assignment.plan_shards(old, old, 2)
     assert plan.unit_of("tests/test_new.py::t") is None
     assert plan.parts_of_file("tests/test_new.py") is None
     placed = plan.place(["tests/test_new.py", "tests/test_newer.py"])
@@ -132,7 +133,7 @@ def test_without_a_shard_nothing_is_ignored_or_deselected(tmp_path):
 
 def test_parts_are_balanced_by_weight():
     weights = {"a.py": 10.0, "b.py": 6.0, "c.py": 4.0}
-    assignment = _conftest.assign_shards(weights, weights, 2)
+    assignment = shard_assignment.assign_shards(weights, weights, 2)
     load = {1: 0.0, 2: 0.0}
     for f, part in assignment.items():
         load[part] += weights[f]

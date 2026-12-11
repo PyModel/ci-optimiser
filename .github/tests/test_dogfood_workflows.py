@@ -43,7 +43,7 @@ def test_actions_are_pinned_and_checkouts_drop_credentials(path):
 def test_security_runs_the_shipped_gate_in_the_merge_queue():
     ours, template = load(SECURITY), load(TEMPLATE)
     assert set(triggers(ours)) == set(triggers(template)) | {"merge_group"}
-    assert set(ours["jobs"]) == set(template["jobs"]) == {"scan", "verdict"}
+    assert set(ours["jobs"]) == {"scan"}
     run = ours["jobs"]["scan"]["steps"][-1]
     assert run["run"] == "python3 skills/ci-optimiser/ci-secure/scaffold/gate.py --advisory"
     assert "scan.py" not in run["run"]
@@ -53,11 +53,12 @@ def test_security_runs_the_shipped_gate_in_the_merge_queue():
 
 
 def test_security_verdict_cannot_be_mistaken_for_the_blocking_check():
-    verdict = load(SECURITY)["jobs"]["verdict"]
-    assert verdict["name"] == "ci-secure (advisory)" and verdict["needs"] == ["scan"]
-    assert verdict["if"] == "always()"
-    script = verdict["steps"][-1]["run"]
-    assert 'if [ "${SCAN}" = "success" ]' in script and "${{" not in script
+    workflow = load(SECURITY)
+    assert workflow["jobs"]["scan"]["name"] == "ci-secure (advisory)"
+    assert workflow["concurrency"] == {
+        "group": "ci-secure-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }
 
 
 def test_guard_compares_base_and_merge_with_the_base_guard_first():
