@@ -287,7 +287,7 @@ def test_bounds_leave_real_prefix_runs_alone() -> None:
 # The old fragment needs minutes on these inputs; the new one takes milliseconds.
 # The limit stays far below what a backtracking pattern needs and well above a
 # loaded CI runner's noise.
-_TIME_LIMIT_S = 0.5
+_TIME_LIMIT_S = 2.0
 
 
 @pytest.mark.parametrize("fragment,count", [

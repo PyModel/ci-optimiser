@@ -104,7 +104,7 @@ def pytest_sessionfinish(session, exitstatus):
 #
 # The plan comes from the weights alone, before collection, so a part imports only
 # the files it runs. Importing every test file in each xdist worker and deselecting
-# 7/8 of them took about half of each part's 60-second budget on hosted runners.
+# most of them took about half of each part's budget on hosted runners.
 # Whole files stay together unless heavier than half a part's share. A heavy file
 # splits into its measured slow cases plus equal chunks of its remaining time, each
 # no heavier than half a share; an unmeasured case joins a chunk by a stable hash of

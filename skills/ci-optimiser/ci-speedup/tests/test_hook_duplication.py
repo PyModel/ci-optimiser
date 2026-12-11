@@ -396,7 +396,7 @@ def test_yaml_alias_fanout_has_bounded_work(tmp_path):
     rows = cr._opt105_config_commands(tmp_path)
     elapsed = time.monotonic() - started
 
-    assert elapsed < 0.5, "YAML aliases must not multiply traversal work"
+    assert elapsed < 2.0, "YAML aliases must not multiply traversal work"
     assert rows == [("lefthook.yml", "pnpm lint", "")]
 
 

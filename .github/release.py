@@ -21,7 +21,7 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 WORKFLOW_PATH = ".github/workflows/ci.yml"
 PRODUCT_FILE = "skills/ci-optimiser/shared/product.py"
-TEST_SHARDS = 8
+TEST_SHARDS = 16
 REQUIRED_JOBS = {
     **{f"test ({python}, {shard}/{TEST_SHARDS})": {
         "Checkout repository", "Set up Python", "Install test requirements", "Unit + packaging tests"}
