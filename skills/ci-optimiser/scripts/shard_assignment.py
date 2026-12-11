@@ -100,3 +100,36 @@ def plan_shards(files, weights: dict[str, float], n: int) -> ShardPlan:
         load[part - 1] += unit_weight[unit]
     return ShardPlan(part_of_unit, split, tuple(load), default)
 
+
+def worker_order(nodeids, weights: dict[str, float], workers: int) -> list[int]:
+    """Positions of one part's tests in run order: each worker starts its share of
+    the measured slow cases first, longest-first onto the lightest worker.
+
+    pytest-xdist's worksteal hands worker i the i-th contiguous block of the
+    collection and steals only from the tail of a block, so the head of a block
+    starts at once on its own worker. Collection order put the slowest replays at
+    the end of one block, behind each other. Under any other scheduler the order
+    is only a permutation: every test still runs once."""
+    nodeids = list(nodeids)
+    workers = max(1, min(workers, len(nodeids)))
+    sizes, remaining = [], len(nodeids)
+    for index in range(workers):
+        sizes.append(remaining // (workers - index))
+        remaining -= sizes[-1]
+    slow = sorted((position for position, nodeid in enumerate(nodeids)
+                   if "::" in nodeid and nodeid in weights),
+                  key=lambda position: (-weights[nodeids[position]], position))
+    heads: list[list[int]] = [[] for _ in range(workers)]
+    load = [0.0] * workers
+    for position in slow:
+        block = min((index for index in range(workers) if len(heads[index]) < sizes[index]),
+                    key=lambda index: (load[index], index))
+        heads[block].append(position)
+        load[block] += weights[nodeids[position]]
+    placed = set(slow)
+    rest = iter(position for position in range(len(nodeids)) if position not in placed)
+    order = []
+    for head, size in zip(heads, sizes):
+        order.extend(head)
+        order.extend(next(rest) for _ in range(size - len(head)))
+    return order

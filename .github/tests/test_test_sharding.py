@@ -1,7 +1,8 @@
 """CI splits the suite into parts (`--shard K/N`, root conftest.py, planned by
 skills/ci-optimiser/scripts/shard_assignment.py). Splitting may only change WHERE
-a test runs, never WHETHER it runs: every test must land in exactly one part,
-whatever the weights say, and every worker must compute the same split. A part imports only the files it runs."""
+and WHEN a test runs, never WHETHER it runs: every test must land in exactly one
+part, whatever the weights say, and every worker must compute the same split and
+order. A part imports only the files it runs."""
 import importlib.util
 import json
 from collections import Counter, defaultdict
@@ -15,6 +16,7 @@ _spec = importlib.util.spec_from_file_location("_root_conftest", _ROOT / "confte
 _conftest = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_conftest)
 import shard_assignment  # noqa: E402  (on sys.path once the root conftest has loaded)
+from xdist.scheduler.worksteal import WorkStealingScheduling  # noqa: E402
 
 _FILES = [f"tests/test_{i:03d}.py" for i in range(50)]
 _WEIGHTS = {f: float((i * 7) % 13 + 1) for i, f in enumerate(_FILES[:40])}  # 10 unknown
@@ -121,6 +123,51 @@ def test_each_part_imports_only_its_files_and_runs_every_test_once(tmp_path, mon
     assert all(len(imported[file]) == 1 for file in sorted(tests)[:12])
     assert len(imported["tests/test_heavy.py"]) > 1
     assert imported["tests/test_new.py"] == {1, 2, 3}
+
+
+class _Worker:
+    def __init__(self, index):
+        self.gateway = SimpleNamespace(id=f"gw{index}")
+        self.shutting_down = False
+        self.first_block = None
+
+    def send_runtest_some(self, indices):
+        if self.first_block is None:
+            self.first_block = list(indices)
+
+
+def _worksteal_blocks(order, workers):
+    """The block each worker gets first from pytest-xdist's own worksteal scheduler."""
+    scheduler = WorkStealingScheduling(SimpleNamespace(getvalue=lambda name: [f"{workers}*popen"]))
+    nodes = [_Worker(index) for index in range(workers)]
+    for node in nodes:
+        scheduler.add_node(node)
+    for node in nodes:
+        scheduler.add_node_collection(node, order)
+    scheduler.schedule()
+    return [[order[index] for index in node.first_block] for node in nodes]
+
+
+def test_measured_slow_cases_head_separate_worksteal_blocks():
+    tests = [f"a.py::t{i}" for i in range(20)] + [f"slow.py::s{i}" for i in range(3)]
+    weights = {"a.py": 2.0, "slow.py": 65.0,
+               "slow.py::s0": 40.0, "slow.py::s1": 20.0, "slow.py::s2": 5.0}
+    # Collection order: all three end the last block and run one after another.
+    assert _worksteal_blocks(tests, 4)[-1][-3:] == ["slow.py::s0", "slow.py::s1", "slow.py::s2"]
+    order = [tests[position] for position in shard_assignment.worker_order(tests, weights, 4)]
+    assert sorted(order) == sorted(tests)
+    assert [block[0] for block in _worksteal_blocks(order, 4)] == [
+        "slow.py::s0", "slow.py::s1", "slow.py::s2", "a.py::t14"]
+
+
+def test_more_slow_cases_than_workers_go_longest_first_to_the_lightest_worker():
+    tests = [f"t.py::c{i}" for i in range(10)]
+    weights = {f"t.py::c{i}": float(w) for i, w in enumerate([1, 9, 2, 10, 3, 8])}
+    order = [tests[position] for position in shard_assignment.worker_order(tests, weights, 2)]
+    assert order == ["t.py::c3", "t.py::c4", "t.py::c2", "t.py::c0", "t.py::c6",
+                     "t.py::c1", "t.py::c5", "t.py::c7", "t.py::c8", "t.py::c9"]
+    assert shard_assignment.worker_order([], weights, 4) == []
+    assert shard_assignment.worker_order(tests[:2], weights, 4) == [1, 0]
 
 
 def test_without_a_shard_nothing_is_ignored_or_deselected(tmp_path):

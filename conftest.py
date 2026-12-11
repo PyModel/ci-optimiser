@@ -33,7 +33,7 @@ for _scripts in ("maintainers/ci-speedup/scripts", "maintainers/skills-registry-
         sys.path.append(_path)
 
 sys.path.append(str(_REPO_ROOT / "skills" / "ci-optimiser" / "scripts"))
-from shard_assignment import ShardPlan, plan_shards
+from shard_assignment import ShardPlan, plan_shards, worker_order
 
 
 def _guard_warn(msg: str) -> None:
@@ -113,7 +113,9 @@ def pytest_sessionfinish(session, exitstatus):
 # units. A file with no weight is imported by every part and placed after
 # collection at the median file weight, so a new file runs before the next refresh.
 # Weights never drop a test: every collected test lands in exactly one part
-# (.github/tests/test_test_sharding.py pins this). Refresh the weights with
+# (.github/tests/test_test_sharding.py pins this). Within a part, measured slow
+# cases head the xdist workers' blocks so the longest replays start first.
+# Refresh the weights with
 # `python3 -m pytest -n 4 --store-shard-weights .github/shard_weights.json`.
 
 _SHARD_WEIGHTS = _REPO_ROOT / ".github" / "shard_weights.json"
@@ -137,7 +139,7 @@ def parse_shard(value: str) -> tuple[int, int]:
     return k, n
 
 
-def _shard_plan(config) -> tuple[int, ShardPlan] | None:
+def _shard_plan(config) -> tuple[int, ShardPlan, dict[str, float]] | None:
     value = config.getoption("--shard")
     if not value:
         return None
@@ -150,7 +152,7 @@ def _shard_plan(config) -> tuple[int, ShardPlan] | None:
             weights = {}
         # A file deleted since the last refresh would only add phantom load.
         files = [key for key in weights if "::" not in key and (config.rootpath / key).is_file()]
-        planned = config._shard_plan = (k, plan_shards(files, weights, n))
+        planned = config._shard_plan = (k, plan_shards(files, weights, n), weights)
     return planned
 
 
@@ -159,7 +161,7 @@ def pytest_ignore_collect(collection_path, config):
     planned = _shard_plan(config)
     if planned is None:
         return None
-    k, plan = planned
+    k, plan, _weights = planned
     try:
         file = collection_path.relative_to(config.rootpath).as_posix()
     except ValueError:
@@ -173,13 +175,16 @@ def pytest_collection_modifyitems(config, items):
     planned = _shard_plan(config)
     if planned is None:
         return
-    k, plan = planned
+    k, plan, weights = planned
     parts = plan.parts(item.nodeid for item in items)
     keep = [i for i in items if parts[i.nodeid] == k]
     drop = [i for i in items if parts[i.nodeid] != k]
     if drop:
         config.hook.pytest_deselected(items=drop)
-    items[:] = keep
+    # Every xdist worker computes the same order, as worksteal requires.
+    workers = getattr(config, "workerinput", {}).get("workercount", 1)
+    order = worker_order([item.nodeid for item in keep], weights, workers)
+    items[:] = [keep[position] for position in order]
 
 
 _measured_test_seconds: defaultdict[str, float] = defaultdict(float)
