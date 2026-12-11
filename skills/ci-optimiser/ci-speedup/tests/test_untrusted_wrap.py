@@ -323,7 +323,7 @@ def test_long_dash_run_scans_quickly():
     start = time.perf_counter()
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
-    assert elapsed < 2.0, f"took {elapsed:.1f}s - regex is backtracking badly"
+    assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
 
 
 # --------------------------------------------------------------------------- #
@@ -380,11 +380,14 @@ def test_unclosed_bracket_line_scans_quickly():
     # This shape was 15s at 400KB and ~60s at 800KB. It's the same hang class as
     # the long-dash-run test, but on a completely different code path - that test
     # would not have caught it.
+    # The 5s bound (also in the sibling perf guards) calibrates for hosted
+    # runners under xdist load, where this linear scan measured 2.0s against
+    # ~0.15s locally. It still rejects the quadratic shapes above by >3x.
     line = "END UNTRUSTED LOG CONTENT[" * 16000
     start = time.perf_counter()
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
-    assert elapsed < 2.0, f"took {elapsed:.1f}s - regex is backtracking badly"
+    assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
 
 
 # --------------------------------------------------------------------------- #
@@ -729,7 +732,7 @@ def test_repeated_punctuation_suffix_scans_quickly():
         start = time.perf_counter()
         uw.neutralize_forged_markers(line)
         elapsed = time.perf_counter() - start
-        assert elapsed < 2.0, f"{label}: took {elapsed:.1f}s - regex is backtracking badly"
+        assert elapsed < 5.0, f"{label}: took {elapsed:.1f}s - regex is backtracking badly"
 
 
 def test_mixed_punctuation_tail_banners_are_still_caught():
@@ -918,7 +921,7 @@ def test_run_after_other_punctuation_scans_quickly():
     start = time.perf_counter()
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
-    assert elapsed < 2.0, f"took {elapsed:.1f}s - regex is backtracking badly"
+    assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
 
 
 # --------------------------------------------------------------------------- #
@@ -1033,7 +1036,7 @@ def test_underscore_run_scans_quickly():
     start = time.perf_counter()
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
-    assert elapsed < 2.0, f"took {elapsed:.1f}s - regex is backtracking badly"
+    assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
 
 
 _SNAKE_CASE_IDENTIFIERS = [
@@ -1126,4 +1129,4 @@ def test_underscore_banner_scans_quickly():
     start = time.perf_counter()
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
-    assert elapsed < 2.0, f"took {elapsed:.1f}s - regex is backtracking badly"
+    assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
