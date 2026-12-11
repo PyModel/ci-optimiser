@@ -7,15 +7,17 @@ from pathlib import Path
 import statistics
 
 from plan_shards import load_json, number
-from shard_assignment import assign_shards, shard_units
+from shard_assignment import plan_shards
 
 
 def predicted_times(timings, weights, n):
-    units, costs = shard_units(timings, weights, n)
-    assignment = assign_shards(units.values(), costs, n)
+    """Per-part test time under the split CI would plan from these weights."""
+    files = {test.split("::", 1)[0] for test in timings}
+    plan = plan_shards([key for key in weights if key in files], weights, n)
+    parts = plan.parts(timings)
     times = [0.] * n
     for test, duration in timings.items():
-        times[assignment[units[test]] - 1] += duration
+        times[parts[test] - 1] += duration
     return times
 
 

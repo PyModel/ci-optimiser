@@ -32,9 +32,8 @@ for _scripts in ("maintainers/ci-speedup/scripts", "maintainers/skills-registry-
     if _path not in sys.path:
         sys.path.append(_path)
 
-
 sys.path.append(str(_REPO_ROOT / "skills" / "ci-optimiser" / "scripts"))
-from shard_assignment import assign_shards, shard_units
+from shard_assignment import ShardPlan, plan_shards, worker_order
 
 
 def _guard_warn(msg: str) -> None:
@@ -101,13 +100,22 @@ def pytest_sessionfinish(session, exitstatus):
 # --- CI sharding -------------------------------------------------------------
 # CI splits the suite into N parts that run on separate runners at the same time
 # (`--shard K/N` in .github/workflows/ci.yml), balanced by each file's measured
-# time in .github/shard_weights.json (longest-first, onto the lighter part). Whole
-# files stay together unless heavier than half a part's share. Heavy files split
-# by test id using measured slow cases and sharing the remaining file time across
-# unmeasured cases. Hashing cases into equal-cost chunks grouped the longest replays
-# on one runner. A missing file gets the median file weight. Weights never drop a
-# test: every collected test lands in exactly one part
-# (.github/tests/test_test_sharding.py pins this). Refresh the weights with
+# time in .github/shard_weights.json (longest-first, onto the lighter part).
+#
+# The plan comes from the weights alone, before collection, so a part imports only
+# the files it runs. Importing every test file in each xdist worker and deselecting
+# 7/8 of them took about half of each part's 60-second budget on hosted runners.
+# Whole files stay together unless heavier than half a part's share. A heavy file
+# splits into its measured slow cases plus equal chunks of its remaining time, each
+# no heavier than half a share; an unmeasured case joins a chunk by a stable hash of
+# its test id. (Hashing every case, slow ones included, once grouped the longest
+# replays on one runner.) A heavy file is imported by each part holding one of its
+# units. A file with no weight is imported by every part and placed after
+# collection at the median file weight, so a new file runs before the next refresh.
+# Weights never drop a test: every collected test lands in exactly one part
+# (.github/tests/test_test_sharding.py pins this). Within a part, measured slow
+# cases head the xdist workers' blocks so the longest replays start first.
+# Refresh the weights with
 # `python3 -m pytest -n 4 --store-shard-weights .github/shard_weights.json`.
 
 _SHARD_WEIGHTS = _REPO_ROOT / ".github" / "shard_weights.json"
@@ -131,22 +139,52 @@ def parse_shard(value: str) -> tuple[int, int]:
     return k, n
 
 
-def pytest_collection_modifyitems(config, items):
+def _shard_plan(config) -> tuple[int, ShardPlan, dict[str, float]] | None:
     value = config.getoption("--shard")
     if not value:
-        return
-    k, n = parse_shard(value)
+        return None
+    planned = getattr(config, "_shard_plan", None)
+    if planned is None:
+        k, n = parse_shard(value)
+        try:
+            weights = json.loads(_SHARD_WEIGHTS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            weights = {}
+        # A file deleted since the last refresh would only add phantom load.
+        files = [key for key in weights if "::" not in key and (config.rootpath / key).is_file()]
+        planned = config._shard_plan = (k, plan_shards(files, weights, n), weights)
+    return planned
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Leave a weighted test file unimported when this part runs none of its tests."""
+    planned = _shard_plan(config)
+    if planned is None:
+        return None
+    k, plan, _weights = planned
     try:
-        weights = json.loads(_SHARD_WEIGHTS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        weights = {}
-    unit_of, unit_weight = shard_units([i.nodeid for i in items], weights, n)
-    assignment = assign_shards(unit_of.values(), unit_weight, n)
-    keep = [i for i in items if assignment[unit_of[i.nodeid]] == k]
-    drop = [i for i in items if assignment[unit_of[i.nodeid]] != k]
+        file = collection_path.relative_to(config.rootpath).as_posix()
+    except ValueError:
+        return None
+    parts = plan.parts_of_file(file)
+    # None, not False: False would stop pytest's own ignore rules for this path.
+    return True if parts is not None and k not in parts else None
+
+
+def pytest_collection_modifyitems(config, items):
+    planned = _shard_plan(config)
+    if planned is None:
+        return
+    k, plan, weights = planned
+    parts = plan.parts(item.nodeid for item in items)
+    keep = [i for i in items if parts[i.nodeid] == k]
+    drop = [i for i in items if parts[i.nodeid] != k]
     if drop:
         config.hook.pytest_deselected(items=drop)
-    items[:] = keep
+    # Every xdist worker computes the same order, as worksteal requires.
+    workers = getattr(config, "workerinput", {}).get("workercount", 1)
+    order = worker_order([item.nodeid for item in keep], weights, workers)
+    items[:] = [keep[position] for position in order]
 
 
 _measured_test_seconds: defaultdict[str, float] = defaultdict(float)

@@ -251,6 +251,14 @@ class AuditTest(unittest.TestCase):
                 case["outcome"] = "skipped"
         self.assertEqual(refresh_shard_weights.propose(policy, legs, old)["status"], "hold")
 
+    def test_weight_review_predicts_the_split_ci_plans(self):
+        # Heavy file: two measured cases on their own parts, its other 30 s in two
+        # 15 s chunks; a new unweighted file joins the lightest part, like CI.
+        weights = {"heavy.py": 120, "heavy.py::t0": 50, "heavy.py::t2": 40, "light.py": 15}
+        timings = {"heavy.py::t0": 50, "heavy.py::t1": 1, "heavy.py::t2": 40,
+                   "light.py::a": 15, "new.py::x": 5}
+        self.assertEqual(refresh_shard_weights.predicted_times(timings, weights, 3), [50, 45, 16])
+
     def test_trial_import_requires_every_provider_leg(self):
         run = dict(event="workflow_dispatch", path=".github/workflows/shard-experiment.yml", run_attempt=1,
                    status="completed", id=1, head_branch="main", head_sha="abc", updated_at="today",
