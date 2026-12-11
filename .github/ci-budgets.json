@@ -2,7 +2,7 @@
   "schema": "ci-job-budgets/1",
   "jobs": {
     "test (3.10, 1/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -12,7 +12,7 @@
       ]
     },
     "test (3.10, 2/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -22,7 +22,7 @@
       ]
     },
     "test (3.10, 3/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -32,7 +32,7 @@
       ]
     },
     "test (3.10, 4/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -42,7 +42,7 @@
       ]
     },
     "test (3.10, 5/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -52,7 +52,7 @@
       ]
     },
     "test (3.10, 6/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -62,7 +62,7 @@
       ]
     },
     "test (3.10, 7/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -72,7 +72,7 @@
       ]
     },
     "test (3.10, 8/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -82,7 +82,7 @@
       ]
     },
     "test (3.10, 9/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -92,7 +92,7 @@
       ]
     },
     "test (3.10, 10/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -102,7 +102,7 @@
       ]
     },
     "test (3.10, 11/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -112,7 +112,7 @@
       ]
     },
     "test (3.10, 12/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -122,7 +122,7 @@
       ]
     },
     "test (3.10, 13/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -132,7 +132,7 @@
       ]
     },
     "test (3.10, 14/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -142,7 +142,7 @@
       ]
     },
     "test (3.10, 15/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -152,7 +152,7 @@
       ]
     },
     "test (3.10, 16/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -162,7 +162,7 @@
       ]
     },
     "test (3.x, 1/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -172,7 +172,7 @@
       ]
     },
     "test (3.x, 2/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -182,7 +182,7 @@
       ]
     },
     "test (3.x, 3/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -192,7 +192,7 @@
       ]
     },
     "test (3.x, 4/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -202,7 +202,7 @@
       ]
     },
     "test (3.x, 5/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -212,7 +212,7 @@
       ]
     },
     "test (3.x, 6/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -222,7 +222,7 @@
       ]
     },
     "test (3.x, 7/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -232,7 +232,7 @@
       ]
     },
     "test (3.x, 8/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -242,7 +242,7 @@
       ]
     },
     "test (3.x, 9/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -252,7 +252,7 @@
       ]
     },
     "test (3.x, 10/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -262,7 +262,7 @@
       ]
     },
     "test (3.x, 11/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -272,7 +272,7 @@
       ]
     },
     "test (3.x, 12/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -282,7 +282,7 @@
       ]
     },
     "test (3.x, 13/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -292,7 +292,7 @@
       ]
     },
     "test (3.x, 14/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -302,7 +302,7 @@
       ]
     },
     "test (3.x, 15/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
@@ -312,7 +312,7 @@
       ]
     },
     "test (3.x, 16/16)": {
-      "waiting_s": 10,
+      "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
       "runner_s": 155,
