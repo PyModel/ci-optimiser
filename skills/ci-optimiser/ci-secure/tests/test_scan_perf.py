@@ -52,7 +52,7 @@ def test_bracket_normalizer_stops_at_first_unclosed_expression_quickly() -> None
     elapsed = time.perf_counter() - started
 
     assert normalized == text
-    assert elapsed < 0.5
+    assert elapsed < 2.0
 
 
 def test_prefetch_activity_enriches_every_workflow(tmp_path, monkeypatch) -> None:

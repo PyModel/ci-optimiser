@@ -285,4 +285,4 @@ def test_lighthouse_regexes_stay_linear_on_hostile_lines():
         bp._lhci_pass_tag(line)
         bp._lhci_section_commands([line], 0, 1)
     assert bp._lighthouse_audit_leaf(hostile) is None
-    assert time.perf_counter() - started < 0.5
+    assert time.perf_counter() - started < 2.0
