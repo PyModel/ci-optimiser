@@ -3,6 +3,19 @@
 Release Please maintains new entries from Conventional Commits after the existing
 0.1.0 release. Older descriptive commits are not rewritten or inferred as release notes.
 
+## [0.6.0](https://github.com/PyModel/ci-optimiser/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **ci-optimiser:** gate self-hosted fleet experiments ([#40](https://github.com/PyModel/ci-optimiser/issues/40)) ([b437b57](https://github.com/PyModel/ci-optimiser/commit/b437b575aa3592080594e6bd88683f3975661fbd))
+* **ci-optimiser:** integrate CI audit engines ([#41](https://github.com/PyModel/ci-optimiser/issues/41)) ([645ef73](https://github.com/PyModel/ci-optimiser/commit/645ef73c4aeb624b261f448d1c95d64475e014b7))
+
+
+### Bug Fixes
+
+* **ci:** split test suite into 16 shards with a 120s budget ([#46](https://github.com/PyModel/ci-optimiser/issues/46)) ([de58ae8](https://github.com/PyModel/ci-optimiser/commit/de58ae83ffde8e0728fc8ec960aa51130d845faa))
+
 ## [0.5.0](https://github.com/PyModel/ci-optimiser/compare/v0.4.0...v0.5.0) (2026-11-24)
 
 
