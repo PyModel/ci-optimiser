@@ -38,10 +38,11 @@ def _fixture_name(endpoint: str) -> str:
     return safe + ".json"
 
 
-def _write_fixture(destination: Path, endpoint: str, payload: dict[str, Any]) -> None:
-    (destination / _fixture_name(endpoint)).write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+def _write_fixture(destination: Path, endpoints: list[str], payload: dict[str, Any]) -> None:
+    """Serve one payload at every spelling of its endpoint, encoded once."""
+    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    for endpoint in endpoints:
+        (destination / _fixture_name(endpoint)).write_text(text, encoding="utf-8")
 
 
 def _synthesize_month_replay(recording: Path, destination: Path) -> set[str]:
@@ -312,12 +313,11 @@ def _synthesize_month_replay(recording: Path, destination: Path) -> set[str]:
                     "total_count": len(recorded_jobs),
                     "jobs": recorded_jobs[offset:offset + 100],
                 }
-                for filter_suffix in ("", "&filter=all"):
-                    endpoint = (
-                        f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
-                        f"{filter_suffix}{page_suffix}"
-                    )
-                    _write_fixture(destination, endpoint, payload)
+                _write_fixture(destination, [
+                    f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
+                    f"{filter_suffix}{page_suffix}"
+                    for filter_suffix in ("", "&filter=all")
+                ], payload)
 
     workflow_ids = {
         int(workflow.get("id") or 0) for workflow in workflows.values()
@@ -332,25 +332,21 @@ def _synthesize_month_replay(recording: Path, destination: Path) -> set[str]:
         first_count = min(len(runs), max(0, 100 - len(first_rows)))
         first_payload["total_count"] = total
         first_payload["workflow_runs"] = first_rows + runs[:first_count]
-        for suffix in ("", "&event=pull_request"):
-            _write_fixture(
-                destination,
-                f"repos/{repository}/actions/workflows/{workflow_id}/runs"
-                f"?per_page=100{suffix}",
-                first_payload,
-            )
+        _write_fixture(destination, [
+            f"repos/{repository}/actions/workflows/{workflow_id}/runs"
+            f"?per_page=100{suffix}"
+            for suffix in ("", "&event=pull_request")
+        ], first_payload)
         remaining = runs[first_count:]
         for offset in range(0, len(remaining), 100):
             page = 2 + offset // 100
             payload = {"total_count": total,
                        "workflow_runs": remaining[offset:offset + 100]}
-            for suffix in ("", "&event=pull_request"):
-                _write_fixture(
-                    destination,
-                    f"repos/{repository}/actions/workflows/{workflow_id}/runs"
-                    f"?per_page=100{suffix}&page={page}",
-                    payload,
-                )
+            _write_fixture(destination, [
+                f"repos/{repository}/actions/workflows/{workflow_id}/runs"
+                f"?per_page=100{suffix}&page={page}"
+                for suffix in ("", "&event=pull_request")
+            ], payload)
     return {"gate_order", "gate_p50", "gate_share", "sample"}
 
 
