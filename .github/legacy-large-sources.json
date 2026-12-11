@@ -1,6 +1,5 @@
 {
   "maintainers/ci-score/baseline/practice_facts_adopted.py": "27aa56db122b509f5bf98070ad3ee0744b79e5924c4c322a54e31a78d49e45d4",
-  "maintainers/ci-speedup/golden/compare.py": "fdcddd92d6d79eab8679a270dee8eb8952df5761b9da0c0f8756a9e1a2f8957c",
   "maintainers/ci-speedup/tests/test_golden_repositories.py": "6c206f35231c48ebef1a0849c0c5789bfb30f8a4c65150bdcaf8384df5b996bd",
   "maintainers/ci-speedup/workflows/ci-speedup-dogfood.js": "3005d345e458b2e3065edc369db0a0b2be64eefc797aa94e8962cd0ffc192063",
   "skills/ci-optimiser/ci-score/scripts/practice_facts.py": "9dd653efa4af1a082c7364391d822ab9e31502aabd5a059fe882789e8d2c683b",
