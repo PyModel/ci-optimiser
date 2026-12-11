@@ -25,7 +25,6 @@ sys.path.insert(0, str(_TESTS_DIR.parent / "scripts"))
 sys.path.insert(0, str(_TESTS_DIR))
 import collect_runs as cr  # noqa: E402
 import test_offline_pipeline_e2e as e2e  # noqa: E402
-import test_tier2_wave1_detectors as t2  # noqa: E402
 
 _PLACEHOLDER = "0001-01-01T00:00:00Z"
 
@@ -103,10 +102,20 @@ def test_step_timeline_reads_a_placeholder_job_start_as_no_start():
 
 # ---- 4. OPT79: which "population truncated" withhold wins -------------------------
 
+def _opt79_builders():
+    """The OPT79 sample builders of test_tier2_wave1_detectors (10.6 k lines).
+
+    Imported where used: a module-level import made every xdist worker that collects
+    this file assertion-rewrite that whole module, about 1 s of CPU each."""
+    import test_tier2_wave1_detectors
+    return test_tier2_wave1_detectors
+
+
 def _opt79_mixed(step_time_runs: int, log_runs: int) -> dict:
     """Four hit and four miss runs. The first `step_time_runs` hit runs carry a
     placeholder restore start (a step-time gate); the next `log_runs` hit runs have no
     restore group in their log (a log gate). Returns the withheld tally."""
+    t2 = _opt79_builders()
     jpr, logs = t2._opt79_sample(hits=4, misses=4)
     for run_jobs in jpr[:step_time_runs]:
         t2._opt79_sentinel_restore(run_jobs)
@@ -149,7 +158,7 @@ _BLOCK = {"restore": "Run actions/cache@v4", "install": "Run npm ci",
 
 
 def _skipped_restore_job(started_at, completed_at) -> dict:
-    job = t2._opt79_job(901, restore=28.0, install=3.0, post=2.0)
+    job = _opt79_builders()._opt79_job(901, restore=28.0, install=3.0, post=2.0)
     for st in job["steps"]:
         if st["name"] == "Run actions/cache@v4":
             st["conclusion"] = "skipped"
