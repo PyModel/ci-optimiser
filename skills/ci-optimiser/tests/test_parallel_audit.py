@@ -280,3 +280,18 @@ class AuditTest(unittest.TestCase):
         self.assertIsNone(rows[0]["critical_path_s"])
         with self.assertRaisesRegex(ValueError, "incomplete"):
             import_shard_trial.convert(run, jobs, artifacts[:-1], repo)
+        # The 16x4 topology CI now runs: every one of its 32 legs must import.
+        jobs16, artifacts16 = [], []
+        for version in ("3.10", "3.x"):
+            for i in range(1, 17):
+                jobs16.append(dict(name=f"trial ({version}, 16x4, {i})", run_id=1, run_attempt=1,
+                                   head_sha="abc", steps=[]))
+                artifacts16.append(dict(configuration="16x4", variant="ubuntu-latest/"+version, shard=i,
+                                      shard_count=16, revision="abc", run_id="1", repository="owner/repo",
+                                      attempt=1, tests={f"{version}-{i}": {"outcome": "passed"}}))
+        rows16 = import_shard_trial.convert(run, jobs16, artifacts16, repo)["runs"]
+        self.assertEqual([row["configuration"] for row in rows16], ["16x4", "16x4"])
+        self.assertEqual([len(row["jobs"]) for row in rows16], [16, 16])
+        self.assertEqual([len(row["tests"]) for row in rows16], [16, 16])
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            import_shard_trial.convert(run, jobs16, artifacts16[:-1], repo)

@@ -8,7 +8,7 @@ from pathlib import Path
 from analyze_gh import secs, ts
 from plan_shards import load_json
 
-WIDTH = {"8x4": 8, "4x4": 4, "4xauto": 4, "2x4": 2}
+WIDTH = {"16x4": 16, "8x4": 8, "4x4": 4, "4xauto": 4, "2x4": 2}
 PYTHONS = ("3.10", "3.x")
 
 
