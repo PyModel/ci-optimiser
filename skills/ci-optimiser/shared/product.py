@@ -7,7 +7,7 @@ from __future__ import annotations
 
 NAME = "ci-optimiser"
 # Release Please rewrites this line on every release (release-please-config.json).
-VERSION = "0.5.0"  # x-release-please-version
+VERSION = "0.6.0"  # x-release-please-version
 REPOSITORY = "PyModel/ci-optimiser"
 HOMEPAGE = f"https://github.com/{REPOSITORY}"
 BUNDLE_PATH = "skills/ci-optimiser"
