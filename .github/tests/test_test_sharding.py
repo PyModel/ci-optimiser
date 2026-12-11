@@ -1,10 +1,10 @@
 """CI splits the suite into parts (`--shard K/N`, root conftest.py). Splitting may
-only change WHERE a test runs, never WHETHER it runs: every file must land in
+only change WHERE a test runs, never WHETHER it runs: every test must land in
 exactly one part, whatever the weights say, and every worker must compute the
-same split."""
+same split. A part imports only the files it runs."""
 import importlib.util
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,35 +36,98 @@ def test_split_does_not_depend_on_arrival_order():
     assert forward == backward
 
 
+def _part(plan, nodeid):
+    return plan.part_of_unit[plan.unit_of(nodeid)]
+
+
 def test_a_heavy_file_is_split_and_every_test_still_runs_once():
     nodeids = [f"heavy.py::t{i}" for i in range(40)] + ["light.py::a", "light.py::b"]
     weights = {"heavy.py": 90.0, "light.py": 10.0}
-    unit_of, unit_weight = _conftest.shard_units(nodeids, weights, 3)
-    assert len({unit_of[n] for n in nodeids if n.startswith("heavy")}) > 1
-    assert unit_of["light.py::a"] == unit_of["light.py::b"] == "light.py"
-    assignment = _conftest.assign_shards(unit_of.values(), unit_weight, 3)
-    parts = [[n for n in nodeids if assignment[unit_of[n]] == k] for k in (1, 2, 3)]
-    assert sorted(sum(parts, [])) == sorted(nodeids)
-    assert len({assignment[unit_of[n]] for n in nodeids if n.startswith("heavy")}) > 1
+    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 3)
+    assert plan.unit_of("light.py::a") == plan.unit_of("light.py::b") == "light.py"
+    assert len({plan.unit_of(n) for n in nodeids if n.startswith("heavy")}) > 1
+    assert len({_part(plan, n) for n in nodeids if n.startswith("heavy")}) > 1
+    for nodeid in nodeids:
+        assert _part(plan, nodeid) in plan.parts_of_file(nodeid.split("::")[0])
 
 
 def test_measured_slow_cases_in_one_file_land_on_different_parts():
-    nodeids = [f"heavy.py::t{i}" for i in range(12)] + ["light.py::test_light"]
     weights = {"heavy.py": 120.0, "light.py": 15.0,
                "heavy.py::t0": 50.0, "heavy.py::t2": 40.0}
-    unit_of, unit_weight = _conftest.shard_units(nodeids, weights, 3)
-    assignment = _conftest.assign_shards(unit_of.values(), unit_weight, 3)
-    assert assignment[unit_of["heavy.py::t0"]] != assignment[unit_of["heavy.py::t2"]]
-    assert unit_weight[unit_of["heavy.py::t0"]] == 50.0
-    assert unit_weight[unit_of["heavy.py::t2"]] == 40.0
-    assert sum(unit_weight.values()) == pytest.approx(135.0)
-    assert set(unit_of) == set(nodeids)
-    assert _conftest.shard_units(list(reversed(nodeids)), weights, 3) == (unit_of, unit_weight)
+    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 3)
+    assert plan.unit_of("heavy.py::t0") == "heavy.py::t0"
+    assert _part(plan, "heavy.py::t0") != _part(plan, "heavy.py::t2")
+    assert sum(plan.load) == pytest.approx(135.0)
+    assert plan.unit_of("heavy.py::t1").startswith("heavy.py::#")
+    assert _conftest.plan_shards(["light.py", "heavy.py"], weights, 3) == plan
+
+
+def test_an_unmeasured_heavy_file_splits_into_chunks_no_heavier_than_half_a_share():
+    weights = {"heavy.py": 70.0, "light.py": 10.0}
+    plan = _conftest.plan_shards(["heavy.py", "light.py"], weights, 4)
+    assert plan.split["heavy.py"] == (frozenset(), 7)  # half share = 80 / 4 / 2
+    assert plan.parts_of_file("heavy.py") == {1, 2, 3, 4}
+    assert sum(plan.load) == pytest.approx(80.0)
 
 
 def test_files_missing_from_the_weights_still_run():
     assignment = _conftest.assign_shards(["tests/test_new.py"], {}, 2)
     assert assignment == {"tests/test_new.py": 1}
+    old = {f"tests/test_old{i}.py": 1.0 for i in range(4)}
+    plan = _conftest.plan_shards(old, old, 2)
+    assert plan.unit_of("tests/test_new.py::t") is None
+    assert plan.parts_of_file("tests/test_new.py") is None
+    placed = plan.place(["tests/test_new.py", "tests/test_newer.py"])
+    assert placed == {"tests/test_new.py": 1, "tests/test_newer.py": 2}
+    assert plan.place(["tests/test_newer.py", "tests/test_new.py"]) == placed
+
+
+def _write_files(root, tests_by_file):
+    for file in tests_by_file:
+        (root / file).parent.mkdir(parents=True, exist_ok=True)
+        (root / file).write_text("", encoding="utf-8")
+
+
+def test_each_part_imports_only_its_files_and_runs_every_test_once(tmp_path, monkeypatch):
+    """The hooks together: ignored files are never imported, and the tests of the
+    files a part does import run there or in exactly one other importing part."""
+    tests = {f"tests/test_{i:02d}.py": [f"tests/test_{i:02d}.py::t{j}" for j in range(3)]
+             for i in range(12)}
+    tests["tests/test_heavy.py"] = [f"tests/test_heavy.py::t{j}" for j in range(30)]
+    tests["tests/test_new.py"] = ["tests/test_new.py::t0", "tests/test_new.py::t1"]
+    weights = {file: float(i + 1) for i, file in enumerate(sorted(tests)[:12])}
+    weights.update({"tests/test_heavy.py": 60.0, "tests/test_heavy.py::t3": 20.0,
+                    "tests/test_gone.py": 30.0})  # deleted since the last refresh
+    _write_files(tmp_path, tests)
+    (tmp_path / "weights.json").write_text(json.dumps(weights), encoding="utf-8")
+    monkeypatch.setattr(_conftest, "_SHARD_WEIGHTS", tmp_path / "weights.json")
+    n, ran, imported = 3, Counter(), defaultdict(set)
+    for k in range(1, n + 1):
+        config = SimpleNamespace(
+            getoption=lambda name, default=None, value=f"{k}/{n}": value if name == "--shard" else default,
+            rootpath=tmp_path, hook=SimpleNamespace(pytest_deselected=lambda items: None))
+        assert _conftest.pytest_ignore_collect(tmp_path / "tests", config) is None
+        verdicts = {file: _conftest.pytest_ignore_collect(tmp_path / file, config) for file in tests}
+        assert set(verdicts.values()) <= {True, None}
+        collected = [file for file, ignored in verdicts.items() if ignored is None]
+        for file in collected:
+            imported[file].add(k)
+        items = [SimpleNamespace(nodeid=nodeid) for file in collected for nodeid in tests[file]]
+        _conftest.pytest_collection_modifyitems(config, items)
+        ran.update(item.nodeid for item in items)
+        assert config._shard_plan[1].parts_of_file("tests/test_gone.py") is None
+    assert ran == Counter(nodeid for nodeids in tests.values() for nodeid in nodeids)
+    assert all(len(imported[file]) == 1 for file in sorted(tests)[:12])
+    assert len(imported["tests/test_heavy.py"]) > 1
+    assert imported["tests/test_new.py"] == {1, 2, 3}
+
+
+def test_without_a_shard_nothing_is_ignored_or_deselected(tmp_path):
+    config = SimpleNamespace(getoption=lambda name, default=None: default, rootpath=tmp_path)
+    assert _conftest.pytest_ignore_collect(tmp_path / "tests/test_a.py", config) is None
+    items = [SimpleNamespace(nodeid="tests/test_a.py::t")]
+    _conftest.pytest_collection_modifyitems(config, items)
+    assert [item.nodeid for item in items] == ["tests/test_a.py::t"]
 
 
 def test_parts_are_balanced_by_weight():
