@@ -395,7 +395,7 @@ class RepositoryContractTest(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("merge_group:", workflow)
         self.assertIn('python: ["3.10", "3.x"]', workflow)
-        self.assertIn("--seconds 60 --label tests -- python .github/run_repository_tests.py", workflow)
+        self.assertIn("--seconds 120 --label tests -- python .github/run_repository_tests.py", workflow)
         shards = f"shard: [{', '.join(str(k) for k in range(1, release.TEST_SHARDS + 1))}]"
         self.assertIn(shards, workflow)
         self.assertIn(f'--shard "${{SHARD}}/{release.TEST_SHARDS}"', workflow)

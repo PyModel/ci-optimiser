@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run every bundled test and the repository-only tests (pytest.ini testpaths).
 
-Extra arguments go to pytest, e.g. `-n 4 --shard 1/8` as CI runs one part.
+Extra arguments go to pytest, e.g. `-n 4 --shard 1/16` as CI runs one part.
 """
 from pathlib import Path
 import sys
