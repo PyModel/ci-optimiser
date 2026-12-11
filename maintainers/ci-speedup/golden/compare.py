@@ -551,6 +551,9 @@ def _recorded_collector_checks(recording: Path, month: dict[str, Any]) -> set[st
         return set()
     durations: dict[tuple[str, str], list[float]] = {key: [] for key in candidates}
     names: dict[tuple[str, str], set[str]] = {key: set() for key in candidates}
+    # A month repeats a few hundred job names across 10^5 job rows: match each
+    # (workflow, name) once, and time only the rows of a candidate.
+    matches: dict[tuple[str, str], list[tuple[str, str]]] = {}
     for commit in month.get("pr_commits") or []:
         if not isinstance(commit, dict):
             continue
@@ -559,6 +562,14 @@ def _recorded_collector_checks(recording: Path, month: dict[str, Any]) -> set[st
                 continue
             workflow = str(job.get("workflow") or "").strip()
             name = str(job.get("name") or "").strip()
+            keys = matches.get((workflow, name))
+            if keys is None:
+                keys = matches[(workflow, name)] = [
+                    key for key, patterns in candidates.items()
+                    if key[0] == workflow and any(pattern.fullmatch(name) for pattern in patterns)
+                ]
+            if not keys:
+                continue
             try:
                 seconds = (
                     datetime.fromisoformat(str(job["completed_at"]).replace("Z", "+00:00"))
@@ -566,10 +577,9 @@ def _recorded_collector_checks(recording: Path, month: dict[str, Any]) -> set[st
                 ).total_seconds()
             except (KeyError, TypeError, ValueError):
                 continue
-            for key, patterns in candidates.items():
-                if key[0] == workflow and any(pattern.fullmatch(name) for pattern in patterns):
-                    durations[key].append(seconds)
-                    names[key].add(f"{workflow} / {name}" if workflow and name else name)
+            for key in keys:
+                durations[key].append(seconds)
+                names[key].add(f"{workflow} / {name}" if workflow and name else name)
     return {
         name for key, values in durations.items()
         if values and statistics.median(values) < _COLLECTOR_MAX_P50_S
