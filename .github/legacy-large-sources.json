@@ -43,7 +43,6 @@
   "skills/ci-optimiser/ci-speedup/tests/test_structural_findings.py": "b1e2e455bde0c799e435a3672a6b945ec319d6a76502bd19e81047b78d0cf17e",
   "skills/ci-optimiser/ci-speedup/tests/test_summary.py": "7dbbd0c4e3b9e9e5f16cc91f0ee3b1960e6b397cc543cbbe7730edc87e968f92",
   "skills/ci-optimiser/ci-speedup/tests/test_tier2_wave1_detectors.py": "719b77eb08f41507b4eca7e617e0686b01e477e27b1864b0e8f8852a8a87ffd9",
-  "skills/ci-optimiser/ci-speedup/tests/test_untrusted_wrap.py": "29f81183152a3086df3885535fce6e39841bf5e725ec63445a4618780087f19a",
   "skills/ci-optimiser/ci-speedup/tests/test_verify_report_self.py": "c7a87741835fe34d2572a7cb9095f601666a14faeb0662da5fbaca0e9dc4378b",
   "skills/ci-optimiser/ci-speedup/tests/test_vitest_isolation_lever.py": "c664d809868d47eeb3c99995ef524f5ecdec272948865a6b0085cf5c8303acc9",
   "skills/ci-optimiser/ci-speedup/tests/verify_report.py": "b638f287c9d61c96d54d1121c2557e3f71d398b5c155f2e7a2b76cb083d9502f",
