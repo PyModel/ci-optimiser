@@ -398,6 +398,8 @@ class RepositoryContractTest(unittest.TestCase):
         self.assertIn("--seconds 120 --label tests -- python .github/run_repository_tests.py", workflow)
         shards = f"shard: [{', '.join(str(k) for k in range(1, release.TEST_SHARDS + 1))}]"
         self.assertIn(shards, workflow)
+        self.assertIn(f"--shard K/{release.TEST_SHARDS}", (ROOT / "README.md").read_text())
+        self.assertIn(f"test (${{{{ matrix.python }}}}, ${{{{ matrix.shard }}}}/{release.TEST_SHARDS})", workflow)
         self.assertIn(f'--shard "${{SHARD}}/{release.TEST_SHARDS}"', workflow)
         self.assertIn("needs: [test, workflow-lint]", workflow)
 

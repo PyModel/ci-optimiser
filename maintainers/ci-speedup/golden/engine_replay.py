@@ -38,9 +38,15 @@ def _fixture_name(endpoint: str) -> str:
     return safe + ".json"
 
 
+def _fixture_json(payload: dict[str, Any]) -> str:
+    # Transient replay pages are machine-only. Indentation forces the slow
+    # Python encoder on older interpreters and adds padding to every endpoint alias.
+    return json.dumps(payload, separators=(",", ":")) + "\n"
+
+
 def _write_fixture(destination: Path, endpoints: list[str], payload: dict[str, Any]) -> None:
     """Serve one payload at every spelling of its endpoint, encoded once."""
-    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    text = _fixture_json(payload)
     for endpoint in endpoints:
         (destination / _fixture_name(endpoint)).write_text(text, encoding="utf-8")
 
@@ -132,7 +138,7 @@ def _synthesize_month_replay(recording: Path, destination: Path) -> set[str]:
                 kept_runs.append(run)
             payload["workflow_runs"] = kept_runs
             fixture.write_text(
-                json.dumps(payload, indent=2, sort_keys=True) + "\n",
+                _fixture_json(payload),
                 encoding="utf-8")
             existing_pages[workflow_id] = payload
             existing_heads[workflow_id] = {

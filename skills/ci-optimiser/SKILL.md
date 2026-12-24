@@ -3,7 +3,7 @@ name: ci-optimiser
 description: >-
   Use when CI is slow, flaky, expensive or insecure, or to optimize runners,
   self-hosted fleets, tool versions, checkout, caches, parallelism, affected
-  tests, CI feedback or release automation; to find measured GitHub Actions
+  tests, GitHub CI and PR setup for AI agents, CI feedback or release automation; to find measured GitHub Actions
   long poles and runner-minute waste, grade CI configuration hygiene, or scan
   GitHub Actions for critical attack vectors.
   Detect the project's CI providers and stack, research current compatible
@@ -42,6 +42,7 @@ Reuse applicable authorization; request separate approval for remote dispatches,
 
 | Request | Load | Mode |
 |---|---|---|
+| "GitHub CI and PR setup for AI agents" | [Agent workflow](references/22-github-agent-ci.md) | `OBSERVE` |
 | "audit my CI", any provider | [Audit before editing](#audit-before-editing) | `OBSERVE` |
 | GitHub Actions "why is CI slow", long poles, runner-minute waste | [ci-speedup](ci-speedup/GUIDE.md) | `OBSERVE` |
 | "verify a pushed speedup" | [ci-speedup phase 7](ci-speedup/GUIDE.md#phases) | `OBSERVE` |
