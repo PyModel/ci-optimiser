@@ -285,12 +285,12 @@ existing dated provider entries remain the source for platform capabilities.
 ## GitHub agent workflow (2026-12-24)
 
 - CLI authentication, PR fields, check watching and run attempts. https://cli.github.com/manual/gh_auth_login · https://cli.github.com/manual/gh_pr_view · https://cli.github.com/manual/gh_pr_checks · https://cli.github.com/manual/gh_run_view
-- Event Streams preview, CLI minimum and listener behavior. https://docs.github.com/en/integrations/how-tos/using-github-event-streams · https://cli.github.com/manual/gh_event_listen
+- Event Streams preview, CLI minimum and listener behavior. https://docs.github.com/en/integrations/how-tos/using-github-event-streams · https://cli.github.com/manual/gh_event_listen · https://cli.github.com/manual/gh_event_subscription
 - Rules, reviews and force pushes. https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
-- Stitch drivers, doctor, attempt limit, Claude skill and automatic push behavior. https://github.com/X24LABS/stitch-agent · https://github.com/X24LABS/stitch-agent/blob/v2.0.2/src/cli.ts
+- Stitch drivers, doctor, attempt limit, Claude skill and automatic push behavior. https://github.com/X24LABS/stitch-agent · https://github.com/X24LABS/stitch-agent/blob/v2.0.2/src/cli.ts · https://github.com/X24LABS/stitch-agent/blob/v2.0.2/src/core/runner.ts
 - Optional PR watchers. https://github.com/fini-net/gh-observer · https://github.com/indrasvat/gh-ghent
 - Agentic Workflows setup, wizard and CI Doctor trigger and outputs. https://github.com/github/gh-aw · https://github.github.com/gh-aw/setup/quick-start/ · https://github.com/github/gh-aw/blob/main/pkg/cli/add_wizard_command.go · https://github.com/githubnext/agentics/blob/main/workflows/ci-doctor.md
-- Workflow pins and Linux archive digest. https://github.com/actions/checkout/releases/tag/v7.0.1 · https://github.com/rhysd/actionlint/releases/tag/v1.7.12 · https://github.com/zizmorcore/zizmor-action/tree/v0.8.1 · https://github.com/zizmorcore/zizmor/releases/tag/v1.33.1
+- Workflow pins and Linux archive digest. https://github.com/actions/checkout/releases/tag/v7.0.1 · https://github.com/rhysd/actionlint/releases/tag/v1.7.12 · https://github.com/zizmorcore/zizmor-action/tree/v0.8.1 · https://github.com/zizmorcore/zizmor-action/blob/v0.8.1/support/locks/zizmor-latest.txt
 
 Not confirmed for a target repository: Event Streams access, agent billing,
 local job parity, permitted issue outputs and effective branch rules.

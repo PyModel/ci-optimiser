@@ -19,7 +19,8 @@ Review and pin third-party tools before use. See [dated sources](06-official-sou
    **actionlint** validates workflow syntax and expression types and requires
    ShellCheck here. **zizmor** checks workflow risks such as injection and
    excessive permissions. Plain output lets findings fail the job without
-   granting code-scanning write access. Enforce full action SHA pins separately.
+   granting code-scanning write access. Use the scanner lock bundled with the
+   action SHA. Update and verify them together. Enforce full action SHA pins separately.
 2. Verify both jobs on a test PR. In an authorized isolated trial, confirm
    each rejects a known failing fixture. Check that the full suite also runs on
    `merge_group`. Avoid duplicate check names, path filters and conditional
@@ -85,7 +86,10 @@ to the queue. Confirm the queue result separately.
 Stitch reads GitHub Actions, GitLab CI and Bitbucket Pipelines. Use a trusted,
 isolated clean clone with no push credentials or deployment secrets. Inspect
 the jobs and agent permissions first. Stitch can edit files, commit and push
-by default. The flag `--no-push` still allows local commits. Review them before publishing.
+by default. Use report-only mode for both drivers.
+Automatic repair can send raw failure logs to the agent and retry a job
+without a code change. The flag `--no-push` prevents neither behavior.
+Keep raw logs local. If a job or backend cannot meet this boundary, skip Stitch.
 
 ```sh
 # Install one agent CLI if needed and authenticate it.
@@ -93,19 +97,22 @@ npm i -g @openai/codex
 # Alternative: npm i -g @anthropic-ai/claude-code
 npx stitch-agent@2.0.2 doctor
 npx stitch-agent@2.0.2 run codex --dry-run
-npx stitch-agent@2.0.2 run codex --no-push --max-attempts 2
-# Alternative: npx stitch-agent@2.0.2 run claude --no-push --max-attempts 2
+npx stitch-agent@2.0.2 run codex --no-push --max-attempts 1
+# Alternative: npx stitch-agent@2.0.2 run claude --no-push --max-attempts 1
 ```
 
-Stop on an unchanged failure. Use native commands for unsupported jobs,
-services or runner differences. The optional Claude Code skill can trigger
-checks before push and at task completion. Avoid duplicate hook runs.
+Preserve the first error. Give Claude Code or Codex a sanitized summary.
+Review the proposed diff and verify a relevant change before running the
+failed job again. Use native commands for unsupported jobs or services.
+The optional Claude Code skill can run before push or at task completion.
+Keep it off unless it respects these limits and avoids duplicate hook runs.
 
 ## Optional event-driven waiting
 
 GitHub.com Event Streams are in preview. Check access and `gh event listen --help`
 (gh 2.105.0 or later). Listening can create a subscription. With approval,
-start the listener and read the PR in another process as soon as it attaches.
+record existing subscriptions with `gh event subscription list`. Start the
+listener and read the PR in another process as soon as it attaches.
 
 ```sh
 gh event listen --resource "https://github.com/$repo/pull/$pr" \
@@ -118,6 +125,9 @@ gh event listen --resource "https://github.com/$repo/pull/$pr" \
 Refresh state after each event, reconnect and final exit. Events can repeat
 or be missed. One suite finishing says nothing about the others. Exit 8
 means the listener timed out. Fall back to the bounded CLI watch if needed.
+List subscriptions again. With permission, use `gh event subscription delete ID`
+only for a confirmed task-owned, unshared subscription. Leave reused or
+uncertain subscriptions to expire after 24 hours.
 
 | Optional extension | Install once | Use |
 |---|---|---|

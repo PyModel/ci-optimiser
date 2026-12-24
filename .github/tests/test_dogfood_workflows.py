@@ -102,3 +102,6 @@ def test_workflow_checks_run_independently_on_every_pr_and_queue_candidate():
     scan = next(step for step in steps(workflow)
                 if step.get("uses", "").startswith("zizmorcore/zizmor-action@"))
     assert scan["with"]["advanced-security"] is False
+    # The pinned action bundles a hashed default wheel lock. A separate
+    # scanner version can drift beyond the locks available at that SHA.
+    assert "version" not in scan["with"]

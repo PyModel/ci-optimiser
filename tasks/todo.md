@@ -5,3 +5,5 @@
 - [x] Validate the guide and template. Repository tests passed with 41 skips and 5 expected failures. Actionlint and offline zizmor passed. Both rejected faulty copies.
 - [x] Review the publication diff. Keep integrations and branch rules opt-in.
 - [x] Run 51585613995 passed all 32 test jobs but six waited 96–118 seconds against the 90-second budget. The aggregate job waited 17 seconds against its 10-second budget. Use eight balanced shards per Python, preserve all limits and check release inventory and README consistency.
+- [x] Run 51587324711 still exceeded the wait budget. Reduce to four balanced shards per Python and keep the timing gates intact.
+- [x] Use the scanner lock shipped by the action. Keep Stitch report-only, protect raw logs and document subscription ownership.

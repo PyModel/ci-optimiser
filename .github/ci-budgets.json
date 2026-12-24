@@ -1,7 +1,7 @@
 {
   "schema": "ci-job-budgets/1",
   "jobs": {
-    "test (3.10, 1/8)": {
+    "test (3.10, 1/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -11,7 +11,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 2/8)": {
+    "test (3.10, 2/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -21,7 +21,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 3/8)": {
+    "test (3.10, 3/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -31,7 +31,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 4/8)": {
+    "test (3.10, 4/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -41,7 +41,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 5/8)": {
+    "test (3.x, 1/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -51,7 +51,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 6/8)": {
+    "test (3.x, 2/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -61,7 +61,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 7/8)": {
+    "test (3.x, 3/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
@@ -71,87 +71,7 @@
         "Unit + packaging tests"
       ]
     },
-    "test (3.10, 8/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 1/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 2/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 3/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 4/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 5/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 6/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 7/8)": {
-      "waiting_s": 90,
-      "setup_s": 30,
-      "running_s": 120,
-      "runner_s": 155,
-      "setup_end_step": "Install test requirements",
-      "work_steps": [
-        "Unit + packaging tests"
-      ]
-    },
-    "test (3.x, 8/8)": {
+    "test (3.x, 4/4)": {
       "waiting_s": 90,
       "setup_s": 30,
       "running_s": 120,
