@@ -15,6 +15,7 @@ BUNDLE = ROOT / "skills" / "ci-optimiser"
 SECURITY = ROOT / ".github" / "workflows" / "ci-security.yml"
 GUARD = ROOT / ".github" / "workflows" / "ci-speedup-guard.yml"
 TEMPLATE = BUNDLE / "ci-secure" / "scaffold" / "ci-secure.yml"
+WORKFLOW_CHECKS = BUNDLE / "templates" / "github-workflow-checks.yml"
 PINNED = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
 
 
@@ -30,7 +31,7 @@ def steps(workflow: dict):
     return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
 
 
-@pytest.mark.parametrize("path", [SECURITY, GUARD], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [SECURITY, GUARD, WORKFLOW_CHECKS], ids=lambda p: p.name)
 def test_actions_are_pinned_and_checkouts_drop_credentials(path):
     for step in steps(load(path)):
         if "uses" in step:
@@ -80,3 +81,24 @@ def test_guard_timeout_holds_both_engine_scans():
     source = (BUNDLE / "ci-speedup" / "scripts" / "guard.py").read_text(encoding="utf-8")
     scan_timeout = int(re.search(r"^SCAN_TIMEOUT_SECONDS = (\d+)", source, re.M)[1])
     assert load(GUARD)["jobs"]["scan"]["timeout-minutes"] * 60 > 2 * scan_timeout
+
+
+def test_workflow_checks_run_independently_on_every_pr_and_queue_candidate():
+    workflow = load(WORKFLOW_CHECKS)
+    assert triggers(workflow) == {
+        "pull_request": None,
+        "merge_group": {"types": ["checks_requested"]},
+    }
+    assert set(workflow["jobs"]) == {"actionlint", "zizmor"}
+    assert workflow["concurrency"] == {
+        "group": "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }
+    for name, job in workflow["jobs"].items():
+        assert job["name"] == name
+        assert not {"if", "needs", "continue-on-error", "permissions"} & job.keys()
+        for step in job["steps"]:
+            assert not {"if", "continue-on-error"} & step.keys()
+    scan = next(step for step in steps(workflow)
+                if step.get("uses", "").startswith("zizmorcore/zizmor-action@"))
+    assert scan["with"]["advanced-security"] is False

@@ -73,6 +73,7 @@ independently verified and are not a speed guarantee.
   - [ci-speedup](skills/ci-optimiser/ci-speedup/GUIDE.md): long poles and runner-minute waste measured from run history, each with a root cause and a hand-off prompt; its [guard](skills/ci-optimiser/ci-speedup/scripts/guard.py) blocks pull requests that add a speed anti-pattern.
   - [ci-score](skills/ci-optimiser/ci-score/GUIDE.md): eleven pass/fail configuration facts graded from the workflow YAML.
   - [ci-secure](skills/ci-optimiser/ci-secure/GUIDE.md): ten critical attack vectors with attacker scenarios, and a [vendored CI gate](skills/ci-optimiser/ci-secure/references/ci-gate.md) for adopters.
+- [GitHub CI and PR setup for AI agents](skills/ci-optimiser/references/22-github-agent-ci.md) covers local fixes, PR monitoring, failure diagnosis and protected merges. Start with the [actionlint and zizmor workflow](skills/ci-optimiser/templates/github-workflow-checks.yml).
 - [Strict performance contract](skills/ci-optimiser/references/14-two-minute-ci.md): exact budgets, full queue execution, honest measurements, activation blockers and cost.
 - [Live research](skills/ci-optimiser/references/16-live-research.md): compatible releases, optimization candidates, prices and unknowns.
 - [Release automation review](skills/ci-optimiser/references/17-release-automation.md): when to recommend Release Please, preserve release CI, or debug a stalled release. See the [release glossary](GLOSSARY.md) for state definitions.

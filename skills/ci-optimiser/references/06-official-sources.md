@@ -281,3 +281,16 @@ existing dated provider entries remain the source for platform capabilities.
 
 - Standard runner concurrency and repository cache limits. https://docs.github.com/en/actions/reference/limits
 - Pending concurrency defaults, bounded queue and cancellation constraints. https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+
+## GitHub agent workflow (2026-12-24)
+
+- CLI authentication, PR fields, check watching and run attempts. https://cli.github.com/manual/gh_auth_login · https://cli.github.com/manual/gh_pr_view · https://cli.github.com/manual/gh_pr_checks · https://cli.github.com/manual/gh_run_view
+- Event Streams preview, CLI minimum and listener behavior. https://docs.github.com/en/integrations/how-tos/using-github-event-streams · https://cli.github.com/manual/gh_event_listen
+- Rules, reviews and force pushes. https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+- Stitch drivers, doctor, attempt limit, Claude skill and automatic push behavior. https://github.com/X24LABS/stitch-agent · https://github.com/X24LABS/stitch-agent/blob/v2.0.2/src/cli.ts
+- Optional PR watchers. https://github.com/fini-net/gh-observer · https://github.com/indrasvat/gh-ghent
+- Agentic Workflows setup, wizard and CI Doctor trigger and outputs. https://github.com/github/gh-aw · https://github.github.com/gh-aw/setup/quick-start/ · https://github.com/github/gh-aw/blob/main/pkg/cli/add_wizard_command.go · https://github.com/githubnext/agentics/blob/main/workflows/ci-doctor.md
+- Workflow pins and Linux archive digest. https://github.com/actions/checkout/releases/tag/v7.0.1 · https://github.com/rhysd/actionlint/releases/tag/v1.7.12 · https://github.com/zizmorcore/zizmor-action/tree/v0.8.1 · https://github.com/zizmorcore/zizmor/releases/tag/v1.33.1
+
+Not confirmed for a target repository: Event Streams access, agent billing,
+local job parity, permitted issue outputs and effective branch rules.

@@ -2,6 +2,11 @@
  "_contract": "Which part of the ci-optimiser bundle answers which request. SKILL.md's routing table must agree; tests/test_routing.py guards both. Speed and cost language on GitHub Actions routes to ci-speedup; explicit grade/score/best-practice language to ci-score; security language to ci-secure; a bare or non-GitHub audit to the core audit.",
  "routes": [
   {
+   "prompt": "GitHub CI and PR setup for AI agents",
+   "expected": "github-agent-ci",
+   "why": "guide the local, hosted and human review steps without enabling integrations"
+  },
+  {
    "prompt": "audit my CI",
    "expected": "audit",
    "why": "ambiguous middle: the bundle audit runs every engine on GitHub Actions"

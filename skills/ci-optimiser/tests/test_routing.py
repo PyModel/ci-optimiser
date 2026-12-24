@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGETS = {
+    "references/22-github-agent-ci.md": "github-agent-ci",
     "#audit-before-editing": "audit",
     "ci-speedup/GUIDE.md": "ci-speedup",
     "ci-speedup/GUIDE.md#phases": "ci-speedup-verify",
