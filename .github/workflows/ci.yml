@@ -75,7 +75,9 @@ jobs:
   ci:
     if: always()
     needs: [test, workflow-lint]
-    runs-on: ubuntu-latest
+    # The verdict only reads job evidence. Avoid another full VM allocation
+    # after the test matrix finishes under the strict runner wait budget.
+    runs-on: ubuntu-slim
     timeout-minutes: 1
     permissions:
       contents: read

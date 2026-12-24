@@ -9,3 +9,10 @@
 - [x] Use the scanner lock shipped by the action. Keep Stitch report-only, protect raw logs and document subscription ownership.
 - [x] Run 51588521968 hit 120 seconds on Python 3.x shard 1/4. Six shards separate the two largest measured golden cases and reduce planned per-shard load from 150.7 to 100.5 weight units.
 - [x] Run 51589756682 timed out on Python 3.10 shard 5/6. Compact transient replay JSON. Fixed-clock Python 3.10 preparation fell from 6.84 to 3.57 seconds with all 13,407 names and decoded payloads preserved.
+
+## PR 52 runner wait
+
+Run 51591299172 passed the full matrix. The aggregate check waited 19 seconds before checkout against a strict 10-second limit.
+
+- Use the GitHub-hosted slim pool for the short aggregate job. Keep the test and lint environments, required dependencies, read-only permissions and every timing limit.
+- Check the workflow contract, full suite, lint and first-attempt hosted results. Confirm the queue result and merged tree.

@@ -105,3 +105,13 @@ def test_workflow_checks_run_independently_on_every_pr_and_queue_candidate():
     # The pinned action bundles a hashed default wheel lock. A separate
     # scanner version can drift beyond the locks available at that SHA.
     assert "version" not in scan["with"]
+
+
+def test_ci_verdict_uses_a_separate_runner_pool_and_requires_both_lanes():
+    jobs = load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]
+    verdict = jobs["ci"]
+    assert verdict["runs-on"] == "ubuntu-slim"
+    assert set(verdict["needs"]) == {"test", "workflow-lint"}
+    assert all(jobs[name]["runs-on"] == "ubuntu-latest" for name in verdict["needs"])
+    assert verdict["if"] == "always()"
+    assert verdict["permissions"] == {"actions": "read", "contents": "read"}
