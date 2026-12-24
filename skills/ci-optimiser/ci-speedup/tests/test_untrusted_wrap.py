@@ -922,5 +922,3 @@ def test_run_after_other_punctuation_scans_quickly():
     uw.neutralize_forged_markers(line)
     elapsed = time.perf_counter() - start
     assert elapsed < 5.0, f"took {elapsed:.1f}s - regex is backtracking badly"
-
-
