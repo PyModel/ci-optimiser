@@ -7,3 +7,4 @@
 - [x] Run 51585613995 passed all 32 test jobs but six waited 96–118 seconds against the 90-second budget. The aggregate job waited 17 seconds against its 10-second budget. Use eight balanced shards per Python, preserve all limits and check release inventory and README consistency.
 - [x] Run 51587324711 still exceeded the wait budget. Reduce to four balanced shards per Python and keep the timing gates intact.
 - [x] Use the scanner lock shipped by the action. Keep Stitch report-only, protect raw logs and document subscription ownership.
+- [x] Run 51588521968 hit 120 seconds on Python 3.x shard 1/4. Six shards separate the two largest measured golden cases and reduce planned per-shard load from 150.7 to 100.5 weight units.

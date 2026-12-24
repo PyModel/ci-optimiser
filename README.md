@@ -199,7 +199,7 @@ python3 .github/run_repository_tests.py -n 4   # bundle, repository policy and m
 actionlint                                    # repository workflow lint
 ```
 
-CI runs the same suite in four parts per Python version (`--shard K/4`), balanced by
+CI runs the same suite in six parts per Python version (`--shard K/6`), balanced by
 `.github/shard_weights.json`. For an installed copy, run `python3 -m pytest -q` from its
 `ci-optimiser` directory; it needs pytest and PyYAML (`tomli` on Python 3.10 for full
 Bun cache-config coverage) but no repository-only files.
